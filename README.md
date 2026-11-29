@@ -125,7 +125,7 @@ O aplicativo não possui:
 
 * [`CANVAS.md`](docs/CANVAS.md)
 * [`PRD.md`](docs/PRD.md)
-* [`AGENTS.md`](docs/AGENTS.md)
+* [`AGENTS.md`](AGENTS.md)
 * [`USO_DE_IA.md`](docs/USO_DE_IA.md)
 * [`RUBRICA.md`](docs/RUBRICA.md)
 
