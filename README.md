@@ -123,11 +123,11 @@ O aplicativo não possui:
 
 ## 📚 Documentação
 
-* [`CANVAS.md`](doc/CANVAS.md)
-* [`PRD.md`](doc/PRD.md)
-* [`AGENTS.md`](doc/AGENTS.md)
-* [`USO_DE_IA.md`](doc/USO_DE_IA.md)
-* [`RUBRICA.md`](doc/RUBRICA.md)
+* [`CANVAS.md`](docs/CANVAS.md)
+* [`PRD.md`](docs/PRD.md)
+* [`AGENTS.md`](docs/AGENTS.md)
+* [`USO_DE_IA.md`](docs/USO_DE_IA.md)
+* [`RUBRICA.md`](docs/RUBRICA.md)
 
 ```
 ```
