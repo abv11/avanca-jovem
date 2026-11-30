@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import br.edu.ifpe.avancajovem.data.repository.AvancaJovemRepository
+import br.edu.ifpe.avancajovem.model.Meta
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,9 +76,26 @@ class HomeViewModel(private val repository: AvancaJovemRepository) : ViewModel()
         }
     }
 
-
-    fun clearError() {
-        carregar()
+    fun alternarConclusaoMeta(meta: Meta, onMetaConcluidaComRecompensa: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                repository.alternarConclusaoMeta(meta.id)
+                    .onSuccess { novoEstado ->
+                        if (novoEstado) {
+                            onMetaConcluidaComRecompensa(meta.recompensa)
+                        }
+                    }
+                    .onFailure {
+                        _uiState.update {
+                            UiState.Erro("Não foi possível atualizar a meta. Tente novamente.")
+                        }
+                    }
+            } catch (e: Exception) {
+                _uiState.update {
+                    UiState.Erro("Não foi possível atualizar a meta. Tente novamente.")
+                }
+            }
+        }
     }
 
     class Factory(private val repository: AvancaJovemRepository) : ViewModelProvider.Factory {

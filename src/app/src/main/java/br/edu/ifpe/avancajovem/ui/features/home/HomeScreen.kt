@@ -1,5 +1,6 @@
 package br.edu.ifpe.avancajovem.ui.features.home
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,20 +32,24 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import br.edu.ifpe.avancajovem.R
 import br.edu.ifpe.avancajovem.ui.components.EmptyState
 import br.edu.ifpe.avancajovem.ui.components.ErrorMessage
 import br.edu.ifpe.avancajovem.ui.components.MetaCard
 import br.edu.ifpe.avancajovem.ui.components.PointsCard
 import br.edu.ifpe.avancajovem.ui.components.ProgressCard
 import br.edu.ifpe.avancajovem.ui.theme.BluePrimary
+import br.edu.ifpe.avancajovem.ui.theme.GreenSuccess
 
 @Composable
 fun HomeScreen(
@@ -54,6 +59,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -124,7 +130,7 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.height(4.dp))
 
                             Text(
-                                text = "Pronto para avançar hoje?",
+                                text = "Pronto(a) para avançar hoje?",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -153,7 +159,7 @@ fun HomeScreen(
                     item {
                         ErrorMessage(
                             message = state.mensagem,
-                            onDismiss = { }
+                            onDismiss = { viewModel.carregar() }
                         )
                     }
                 }
@@ -162,7 +168,8 @@ fun HomeScreen(
             is UiState.Sucesso -> {
                 val estudante = state.estudante
                 val metas = state.metas
-                val metasConcluidas = metas.count { it.concluida }
+                val metasEmAndamento = metas.filter { !it.concluida }
+                val metasConcluidas = metas.filter { it.concluida }
 
                 LazyColumn(
                     modifier = Modifier
@@ -193,7 +200,7 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.height(4.dp))
 
                             Text(
-                                text = "Pronto para avançar hoje?",
+                                text = "Pronto(a) para avançar hoje?",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -206,11 +213,12 @@ fun HomeScreen(
 
                     item {
                         ProgressCard(
-                            concluidas = metasConcluidas,
+                            concluidas = metasConcluidas.size,
                             total = metas.size
                         )
                     }
 
+                    // Seção 1: Metas em andamento
                     item {
                         Row(
                             modifier = Modifier
@@ -220,89 +228,223 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Minhas metas",
+                                text = "Metas em andamento",
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            if (metas.isNotEmpty()) {
-                                Text(
-                                    text = "${metas.size} no total",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Text(
+                                text = "${metasEmAndamento.size}",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = BluePrimary
+                            )
+                        }
+                    }
+
+                    if (metasEmAndamento.isEmpty()) {
+                        item {
+                            Text(
+                                text = "Nenhuma meta em andamento.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        }
+                    } else {
+                        items(
+                            items = metasEmAndamento,
+                            key = { it.id }
+                        ) { meta ->
+                            val dismissState = rememberSwipeToDismissBoxState()
+                            LaunchedEffect(dismissState.currentValue) {
+                                when (dismissState.currentValue) {
+                                    SwipeToDismissBoxValue.StartToEnd -> {
+                                        onNavigateToDetalheMeta(meta.id)
+                                        dismissState.reset()
+                                    }
+                                    SwipeToDismissBoxValue.EndToStart -> {
+                                        viewModel.deleteMeta(meta.id)
+                                    }
+                                    SwipeToDismissBoxValue.Settled -> {}
+                                }
+                            }
+
+                            SwipeToDismissBox(
+                                state = dismissState,
+                                enableDismissFromStartToEnd = true,
+                                enableDismissFromEndToStart = true,
+                                backgroundContent = {
+                                    val backgroundColor = when (dismissState.dismissDirection) {
+                                        SwipeToDismissBoxValue.StartToEnd -> BluePrimary
+                                        SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
+                                        SwipeToDismissBoxValue.Settled -> Color.Transparent
+                                    }
+
+                                    val alignment = when (dismissState.dismissDirection) {
+                                        SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                                        SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                                        SwipeToDismissBoxValue.Settled -> Alignment.CenterStart
+                                    }
+
+                                    val icon = when (dismissState.dismissDirection) {
+                                        SwipeToDismissBoxValue.StartToEnd -> Icons.Default.Edit
+                                        SwipeToDismissBoxValue.EndToStart -> Icons.Default.Delete
+                                        SwipeToDismissBoxValue.Settled -> null
+                                    }
+
+                                    val contentDescription = when (dismissState.dismissDirection) {
+                                        SwipeToDismissBoxValue.StartToEnd -> "Editar meta"
+                                        SwipeToDismissBoxValue.EndToStart -> "Excluir meta"
+                                        SwipeToDismissBoxValue.Settled -> null
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(backgroundColor)
+                                            .padding(horizontal = 20.dp),
+                                        contentAlignment = alignment
+                                    ) {
+                                        if (icon != null) {
+                                            Icon(
+                                                imageVector = icon,
+                                                contentDescription = contentDescription,
+                                                tint = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+                            ) {
+                                MetaCard(
+                                    meta = meta,
+                                    onClick = { onNavigateToDetalheMeta(meta.id) },
+                                    onToggleConclusao = {
+                                        viewModel.alternarConclusaoMeta(meta) { recompensa ->
+                                            val mensagem = if (recompensa.isNotBlank()) {
+                                                context.getString(R.string.msg_meta_concluida_com_recompensa, recompensa)
+                                            } else {
+                                                context.getString(R.string.msg_meta_concluida_sucesso)
+                                            }
+                                            Toast.makeText(context, mensagem, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
                                 )
                             }
                         }
                     }
 
-                    items(
-                        items = metas,
-                        key = { it.id }
-                    ) { meta ->
-                        val dismissState = rememberSwipeToDismissBoxState()
-                        androidx.compose.runtime.LaunchedEffect(dismissState.currentValue) {
-                            when (dismissState.currentValue) {
-                                SwipeToDismissBoxValue.StartToEnd -> {
-                                    onNavigateToDetalheMeta(meta.id)
-                                    dismissState.reset()
-                                }
-                                SwipeToDismissBoxValue.EndToStart -> {
-                                    viewModel.deleteMeta(meta.id)
-                                }
-                                SwipeToDismissBoxValue.Settled -> {}
-                            }
+                    // Seção 2: Metas concluídas
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Metas concluídas",
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${metasConcluidas.size}",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = GreenSuccess
+                            )
                         }
+                    }
 
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            enableDismissFromStartToEnd = true,
-                            enableDismissFromEndToStart = true,
-                            backgroundContent = {
-                                val backgroundColor = when (dismissState.dismissDirection) {
-                                    SwipeToDismissBoxValue.StartToEnd -> BluePrimary
-                                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
-                                    SwipeToDismissBoxValue.Settled -> Color.Transparent
+                    if (metasConcluidas.isEmpty()) {
+                        item {
+                            Text(
+                                text = "Nenhuma meta concluída ainda.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        }
+                    } else {
+                        items(
+                            items = metasConcluidas,
+                            key = { it.id }
+                        ) { meta ->
+                            val dismissState = rememberSwipeToDismissBoxState()
+                            LaunchedEffect(dismissState.currentValue) {
+                                when (dismissState.currentValue) {
+                                    SwipeToDismissBoxValue.StartToEnd -> {
+                                        onNavigateToDetalheMeta(meta.id)
+                                        dismissState.reset()
+                                    }
+                                    SwipeToDismissBoxValue.EndToStart -> {
+                                        viewModel.deleteMeta(meta.id)
+                                    }
+                                    SwipeToDismissBoxValue.Settled -> {}
                                 }
+                            }
 
-                                val alignment = when (dismissState.dismissDirection) {
-                                    SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
-                                    SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
-                                    SwipeToDismissBoxValue.Settled -> Alignment.CenterStart
-                                }
+                            SwipeToDismissBox(
+                                state = dismissState,
+                                enableDismissFromStartToEnd = true,
+                                enableDismissFromEndToStart = true,
+                                backgroundContent = {
+                                    val backgroundColor = when (dismissState.dismissDirection) {
+                                        SwipeToDismissBoxValue.StartToEnd -> BluePrimary
+                                        SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
+                                        SwipeToDismissBoxValue.Settled -> Color.Transparent
+                                    }
 
-                                val icon = when (dismissState.dismissDirection) {
-                                    SwipeToDismissBoxValue.StartToEnd -> Icons.Default.Edit
-                                    SwipeToDismissBoxValue.EndToStart -> Icons.Default.Delete
-                                    SwipeToDismissBoxValue.Settled -> null
-                                }
+                                    val alignment = when (dismissState.dismissDirection) {
+                                        SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                                        SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                                        SwipeToDismissBoxValue.Settled -> Alignment.CenterStart
+                                    }
 
-                                val contentDescription = when (dismissState.dismissDirection) {
-                                    SwipeToDismissBoxValue.StartToEnd -> "Editar meta"
-                                    SwipeToDismissBoxValue.EndToStart -> "Excluir meta"
-                                    SwipeToDismissBoxValue.Settled -> null
-                                }
+                                    val icon = when (dismissState.dismissDirection) {
+                                        SwipeToDismissBoxValue.StartToEnd -> Icons.Default.Edit
+                                        SwipeToDismissBoxValue.EndToStart -> Icons.Default.Delete
+                                        SwipeToDismissBoxValue.Settled -> null
+                                    }
 
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(backgroundColor)
-                                        .padding(horizontal = 20.dp),
-                                    contentAlignment = alignment
-                                ) {
-                                    if (icon != null) {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = contentDescription,
-                                            tint = Color.White
-                                        )
+                                    val contentDescription = when (dismissState.dismissDirection) {
+                                        SwipeToDismissBoxValue.StartToEnd -> "Editar meta"
+                                        SwipeToDismissBoxValue.EndToStart -> "Excluir meta"
+                                        SwipeToDismissBoxValue.Settled -> null
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(backgroundColor)
+                                            .padding(horizontal = 20.dp),
+                                        contentAlignment = alignment
+                                    ) {
+                                        if (icon != null) {
+                                            Icon(
+                                                imageVector = icon,
+                                                contentDescription = contentDescription,
+                                                tint = Color.White
+                                            )
+                                        }
                                     }
                                 }
+                            ) {
+                                MetaCard(
+                                    meta = meta,
+                                    onClick = { onNavigateToDetalheMeta(meta.id) },
+                                    onToggleConclusao = {
+                                        viewModel.alternarConclusaoMeta(meta) { recompensa ->
+                                            val mensagem = if (recompensa.isNotBlank()) {
+                                                context.getString(R.string.msg_meta_concluida_com_recompensa, recompensa)
+                                            } else {
+                                                context.getString(R.string.msg_meta_concluida_sucesso)
+                                            }
+                                            Toast.makeText(context, mensagem, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                )
                             }
-                        ) {
-                            MetaCard(
-                                meta = meta,
-                                onClick = { onNavigateToDetalheMeta(meta.id) }
-                            )
                         }
                     }
                 }
