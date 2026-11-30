@@ -122,4 +122,29 @@ class AvancaJovemRepository(private val database: AppDatabase) {
             Result.failure(e)
         }
     }
+
+    suspend fun atualizarMeta(id: Long, titulo: String, descricao: String, pontos: Int): Result<Boolean> {
+        return try {
+            val titleTrimmed = titulo.trim()
+            if (titleTrimmed.isEmpty()) {
+                return Result.failure(IllegalArgumentException("Digite um título para sua meta."))
+            }
+            if (pontos <= 0) {
+                return Result.failure(IllegalArgumentException("Informe uma quantidade válida de pontos."))
+            }
+
+            val metaExistente = metaDao.getMetaById(id)
+                ?: return Result.failure(NoSuchElementException("Meta não encontrada."))
+
+            val metaAtualizada = metaExistente.copy(
+                titulo = titleTrimmed,
+                descricao = descricao.trim(),
+                pontos = pontos
+            )
+            metaDao.updateMeta(metaAtualizada)
+            Result.success(true)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }
