@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 data class CriarMetaUiState(
     val titulo: String = "",
     val descricao: String = "",
+    val recompensa: String = "",
     val pontosText: String = "20",
     val pontosSelecionados: Int = 20,
     val isLoading: Boolean = false,
@@ -31,6 +32,10 @@ class CriarMetaViewModel(private val repository: AvancaJovemRepository) : ViewMo
 
     fun onDescricaoChange(newDescricao: String) {
         _uiState.update { it.copy(descricao = newDescricao) }
+    }
+
+    fun onRecompensaChange(newRecompensa: String) {
+        _uiState.update { it.copy(recompensa = newRecompensa) }
     }
 
     fun onPontosChange(newPontosText: String) {
@@ -79,7 +84,8 @@ class CriarMetaViewModel(private val repository: AvancaJovemRepository) : ViewMo
             val result = repository.criarMeta(
                 titulo = tituloTrimmed,
                 descricao = state.descricao.trim(),
-                pontos = pontos
+                pontos = pontos,
+                recompensa = state.recompensa.trim()
             )
 
             result.fold(

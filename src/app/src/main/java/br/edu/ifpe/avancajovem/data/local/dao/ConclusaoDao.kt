@@ -23,4 +23,7 @@ interface ConclusaoDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertConclusao(conclusao: ConclusaoEntity): Long
+
+    @Query("DELETE FROM conclusao WHERE metaId = :metaId")
+    suspend fun deleteConclusaoByMetaId(metaId: Long)
 }

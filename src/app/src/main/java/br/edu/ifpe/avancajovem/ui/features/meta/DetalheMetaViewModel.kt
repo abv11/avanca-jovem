@@ -48,34 +48,49 @@ class DetalheMetaViewModel(
         }
     }
 
-    fun concluirMeta() {
+    fun alternarConclusaoMeta(onMetaConcluidaComRecompensa: (String) -> Unit = {}) {
         val currentMeta = _uiState.value.meta ?: return
-        if (currentMeta.concluida) return
 
         _uiState.update { it.copy(isCompleting = true, errorMessage = null) }
 
         viewModelScope.launch {
-            val result = repository.concluirMeta(metaId)
-            result.fold(
-                onSuccess = { pontosAdicionados ->
-                    _uiState.update {
-                        it.copy(
-                            isCompleting = false,
-                            showCelebration = true,
-                            pontosGanhos = currentMeta.pontos
-                        )
+            try {
+                val result = repository.alternarConclusaoMeta(metaId)
+                result.fold(
+                    onSuccess = { novoEstado ->
+                        _uiState.update {
+                            it.copy(
+                                isCompleting = false,
+                                showCelebration = novoEstado,
+                                pontosGanhos = currentMeta.pontos
+                            )
+                        }
+                        if (novoEstado) {
+                            onMetaConcluidaComRecompensa(currentMeta.recompensa)
+                        }
+                    },
+                    onFailure = { e ->
+                        _uiState.update {
+                            it.copy(
+                                isCompleting = false,
+                                errorMessage = e.localizedMessage ?: "Não foi possível atualizar sua meta. Tente novamente."
+                            )
+                        }
                     }
-                },
-                onFailure = { e ->
-                    _uiState.update {
-                        it.copy(
-                            isCompleting = false,
-                            errorMessage = e.localizedMessage ?: "Não foi possível concluir sua meta. Tente novamente."
-                        )
-                    }
+                )
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isCompleting = false,
+                        errorMessage = e.localizedMessage ?: "Não foi possível atualizar sua meta. Tente novamente."
+                    )
                 }
-            )
+            }
         }
+    }
+
+    fun concluirMeta() {
+        alternarConclusaoMeta()
     }
 
     fun dismissCelebration() {
@@ -88,17 +103,40 @@ class DetalheMetaViewModel(
 
     fun deleteMeta() {
         viewModelScope.launch {
-            val result = repository.deleteMeta(metaId)
-            result.fold(
-                onSuccess = {
-                    _uiState.update { it.copy(isDeleted = true) }
-                },
-                onFailure = { e ->
+            try {
+                val result = repository.deleteMeta(metaId)
+                result.fold(
+                    onSuccess = {
+                        _uiState.update { it.copy(isDeleted = true) }
+                    },
+                    onFailure = { e ->
+                        _uiState.update {
+                            it.copy(errorMessage = e.localizedMessage ?: "Não foi possível excluir a meta.")
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(errorMessage = e.localizedMessage ?: "Não foi possível excluir a meta.")
+                }
+            }
+        }
+    }
+
+    fun atualizarMeta(titulo: String, descricao: String, pontos: Int, recompensa: String = "") {
+        viewModelScope.launch {
+            try {
+                val result = repository.atualizarMeta(metaId, titulo, descricao, pontos, recompensa)
+                result.onFailure { e ->
                     _uiState.update {
-                        it.copy(errorMessage = e.localizedMessage ?: "Não foi possível excluir a meta.")
+                        it.copy(errorMessage = e.localizedMessage ?: "Não foi possível atualizar a meta.")
                     }
                 }
-            )
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(errorMessage = e.localizedMessage ?: "Não foi possível atualizar a meta.")
+                }
+            }
         }
     }
 
