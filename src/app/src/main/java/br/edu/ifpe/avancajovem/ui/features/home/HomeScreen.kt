@@ -2,6 +2,7 @@ package br.edu.ifpe.avancajovem.ui.features.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
@@ -191,30 +193,62 @@ fun HomeScreen(
                     ) { meta ->
                         val dismissState = rememberSwipeToDismissBoxState()
                         androidx.compose.runtime.LaunchedEffect(dismissState.currentValue) {
-                            if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                                viewModel.deleteMeta(meta.id)
+                            when (dismissState.currentValue) {
+                                SwipeToDismissBoxValue.StartToEnd -> {
+                                    onNavigateToDetalheMeta(meta.id)
+                                    dismissState.reset()
+                                }
+                                SwipeToDismissBoxValue.EndToStart -> {
+                                    viewModel.deleteMeta(meta.id)
+                                }
+                                SwipeToDismissBoxValue.Settled -> {}
                             }
                         }
 
                         SwipeToDismissBox(
                             state = dismissState,
-                            enableDismissFromStartToEnd = false,
+                            enableDismissFromStartToEnd = true,
                             enableDismissFromEndToStart = true,
                             backgroundContent = {
-                                Row(
+                                val backgroundColor = when (dismissState.dismissDirection) {
+                                    SwipeToDismissBoxValue.StartToEnd -> BluePrimary
+                                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error
+                                    SwipeToDismissBoxValue.Settled -> Color.Transparent
+                                }
+
+                                val alignment = when (dismissState.dismissDirection) {
+                                    SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                                    SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                                    SwipeToDismissBoxValue.Settled -> Alignment.CenterStart
+                                }
+
+                                val icon = when (dismissState.dismissDirection) {
+                                    SwipeToDismissBoxValue.StartToEnd -> Icons.Default.Edit
+                                    SwipeToDismissBoxValue.EndToStart -> Icons.Default.Delete
+                                    SwipeToDismissBoxValue.Settled -> null
+                                }
+
+                                val contentDescription = when (dismissState.dismissDirection) {
+                                    SwipeToDismissBoxValue.StartToEnd -> "Editar meta"
+                                    SwipeToDismissBoxValue.EndToStart -> "Excluir meta"
+                                    SwipeToDismissBoxValue.Settled -> null
+                                }
+
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
+                                        .fillMaxSize()
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(MaterialTheme.colorScheme.error)
-                                        .padding(horizontal = 20.dp, vertical = 24.dp),
-                                    horizontalArrangement = Arrangement.End,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .background(backgroundColor)
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = alignment
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Delete,
-                                        contentDescription = "Excluir meta",
-                                        tint = Color.White
-                                    )
+                                    if (icon != null) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = contentDescription,
+                                            tint = Color.White
+                                        )
+                                    }
                                 }
                             }
                         ) {

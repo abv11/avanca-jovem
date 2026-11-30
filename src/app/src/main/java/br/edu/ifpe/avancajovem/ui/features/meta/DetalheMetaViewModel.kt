@@ -102,6 +102,17 @@ class DetalheMetaViewModel(
         }
     }
 
+    fun atualizarMeta(titulo: String, descricao: String, pontos: Int) {
+        viewModelScope.launch {
+            val result = repository.atualizarMeta(metaId, titulo, descricao, pontos)
+            result.onFailure { e ->
+                _uiState.update {
+                    it.copy(errorMessage = e.localizedMessage ?: "Não foi possível atualizar a meta.")
+                }
+            }
+        }
+    }
+
     class Factory(
         private val metaId: Long,
         private val repository: AvancaJovemRepository
