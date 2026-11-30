@@ -2,6 +2,7 @@ package br.edu.ifpe.avancajovem.ui.features.meta
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -27,6 +30,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,12 +48,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.stringResource
 import br.edu.ifpe.avancajovem.R
+import br.edu.ifpe.avancajovem.model.PrioridadeMeta
 import br.edu.ifpe.avancajovem.ui.components.ErrorMessage
 import br.edu.ifpe.avancajovem.ui.theme.AmberAccent
 import br.edu.ifpe.avancajovem.ui.theme.BluePrimary
@@ -150,7 +155,7 @@ fun CriarMetaScreen(
                     placeholder = { Text("Explique brevemente o que você precisa fazer") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(110.dp),
+                        .height(100.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = BluePrimary,
@@ -158,6 +163,149 @@ fun CriarMetaScreen(
                     ),
                     maxLines = 4
                 )
+            }
+
+            // Category Field
+            Column {
+                Text(
+                    text = "Categoria",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("Estudos", "Trabalho", "Saúde", "Pessoal", "Finanças", "Geral").forEach { cat ->
+                        FilterChip(
+                            selected = uiState.categoria.equals(cat, ignoreCase = true),
+                            onClick = { viewModel.onCategoriaChange(cat) },
+                            label = { Text(cat) }
+                        )
+                    }
+                }
+            }
+
+            // Priority Field
+            Column {
+                Text(
+                    text = "Nível de Prioridade",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    PrioridadeMeta.entries.forEach { prio ->
+                        FilterChip(
+                            selected = uiState.prioridade == prio,
+                            onClick = { viewModel.onPrioridadeChange(prio) },
+                            label = { Text(prio.label) }
+                        )
+                    }
+                }
+            }
+
+            // Prazo / Deadline Field
+            Column {
+                Text(
+                    text = "Prazo para conclusão",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("Sem prazo", "Hoje", "Amanhã", "Em 3 dias", "Em 1 semana").forEach { opcao ->
+                        FilterChip(
+                            selected = uiState.prazoOpcao == opcao,
+                            onClick = { viewModel.selectPrazoPreset(opcao) },
+                            label = { Text(opcao) }
+                        )
+                    }
+                }
+            }
+
+            // Subtasks Section
+            Column {
+                Text(
+                    text = "Subtarefas (Etapas)",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = uiState.novaSubtarefaText,
+                        onValueChange = { viewModel.onNovaSubtarefaTextChange(it) },
+                        placeholder = { Text("Adicionar subtarefa...") },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        singleLine = true
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    IconButton(
+                        onClick = { viewModel.adicionarSubtarefa() },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(BluePrimary)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Adicionar subtarefa",
+                            tint = Color.White
+                        )
+                    }
+                }
+
+                if (uiState.subtarefas.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        uiState.subtarefas.forEachIndexed { index, subTitle ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${index + 1}. $subTitle",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { viewModel.removerSubtarefa(index) },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Remover subtarefa",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Reward Field
