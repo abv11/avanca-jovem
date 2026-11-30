@@ -136,8 +136,7 @@ fun HomeScreen(
                             )
                         }
                     }
-
-                    item {
+                item {
                         EmptyState(
                             title = "Você ainda não possui metas.",
                             message = "Crie uma pequena meta e comece a avançar.",
@@ -149,6 +148,7 @@ fun HomeScreen(
             }
 
             is UiState.Erro -> {
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
