@@ -59,6 +59,7 @@ class RecompensasViewModel(private val repository: AvancaJovemRepository) : View
         _uiState.update { it.copy(errorMessage = null) }
     }
 
+
     fun upsertRecompensa(nome: String, descricao: String, pontos: Int, id: Long = 0L) {
         viewModelScope.launch {
             repository.upsertRecompensa(nome, descricao, pontos, id)

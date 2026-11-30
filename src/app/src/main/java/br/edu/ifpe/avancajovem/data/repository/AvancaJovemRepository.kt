@@ -124,6 +124,7 @@ class AvancaJovemRepository(private val database: AppDatabase) {
         }
     }
 
+
     suspend fun upsertRecompensa(nome: String, descricao: String, pontos: Int, id: Long = 0L): Result<Long> {
         return try {
             val nomeTrimmed = nome.trim()
