@@ -1,0 +1,100 @@
+# IMPLEMENTAÇÃO FINAL — ORGANIZAÇÃO DAS METAS E CORREÇÃO DA PONTUAÇÃO | AVANÇA JOVEM
+
+Analise a implementação atual do aplicativo Avança Jovem e realize exclusivamente as melhorias descritas abaixo.
+
+O objetivo é melhorar a organização das metas e garantir que a pontuação funcione corretamente, preservando toda a estrutura e as funcionalidades existentes.
+
+## 1. Separação de metas em andamento e concluídas
+
+Na tela de listagem de metas, organizar os registros em duas seções:
+
+- **Metas em andamento:** exibir primeiro todas as metas que ainda não foram concluídas.
+- **Metas concluídas:** exibir abaixo todas as metas que já foram finalizadas.
+
+Comportamentos obrigatórios:
+- Ao concluir uma meta, ela deve sair automaticamente da seção de metas em andamento e aparecer na seção de metas concluídas.
+- Ao desconcluir uma meta, ela deve retornar automaticamente para a seção de metas em andamento.
+- Preservar o risco visual que identifica uma meta concluída.
+- Não excluir, duplicar ou recriar registros durante essa movimentação.
+- Preservar as funcionalidades existentes de editar, excluir e visualizar metas.
+- Manter a organização visual compatível com o design atual do aplicativo.
+
+## 2. Correção da contabilização dos pontos
+
+Verificar cuidadosamente como a pontuação está implementada atualmente e ajustar sua lógica, se necessário.
+
+Regras obrigatórias:
+
+- Ao concluir uma meta, adicionar ao saldo do usuário os pontos correspondentes à recompensa daquela meta.
+- Ao desconcluir uma meta, retirar do saldo os pontos anteriormente contabilizados por ela.
+- Se a meta for concluída novamente, adicionar os pontos novamente, apenas uma vez.
+- Impedir que cliques repetidos ou mudanças consecutivas de status provoquem duplicação de pontos.
+- Editar uma meta não deve gerar alterações indevidas na pontuação.
+- Garantir que o saldo apresentado corresponda às metas efetivamente concluídas.
+
+A operação deve considerar o estado anterior e o novo estado da meta, contabilizando pontos somente quando houver uma mudança efetiva de status.
+
+**Importante:** analisar o mecanismo atual de persistência e contabilização antes de modificar qualquer código. Evitar alterar incorretamente saldos e dados já armazenados.
+
+## 3. Contadores das metas
+
+Na interface de listagem, apresentar a quantidade de metas em cada seção:
+
+- Quantidade de metas em andamento.
+- Quantidade de metas concluídas.
+
+Os números devem ser atualizados automaticamente sempre que uma meta for concluída, desconcluída, criada ou excluída.
+
+Reutilizar os componentes e padrões visuais já existentes.
+
+## 4. Atualização automática da interface
+
+Garantir que:
+
+- A movimentação das metas entre as seções aconteça imediatamente.
+- A pontuação seja atualizada imediatamente após a alteração do status.
+- Os contadores acompanhem as alterações.
+- Os dados permaneçam consistentes ao sair da tela, retornar ou reiniciar o aplicativo.
+
+## 5. Restrições obrigatórias
+
+- Não reformular o aplicativo.
+- Não alterar desnecessariamente o layout, a identidade visual ou a navegação.
+- Não modificar funcionalidades que já estejam funcionando corretamente.
+- Não remover recursos existentes.
+- Não criar telas desnecessárias.
+- Não implementar histórico de pontuação ou novas funcionalidades fora do escopo.
+- Não modificar configurações do Firebase, Gradle, versões do aplicativo ou build assinado.
+- Reutilizar as entidades, ViewModels, repositórios e mecanismos de persistência existentes.
+- Preservar a compatibilidade com os dados já armazenados.
+- Evitar alterações desnecessárias no banco de dados.
+
+## 6. Testes e validação
+
+Após implementar, verificar os seguintes cenários:
+
+1. Criar uma meta e verificar se aparece em metas em andamento.
+2. Concluir a meta e verificar se ela aparece em metas concluídas.
+3. Verificar se os pontos são adicionados corretamente.
+4. Desconcluir a meta e verificar se ela retorna para metas em andamento.
+5. Verificar se os pontos são retirados corretamente.
+6. Concluir novamente e confirmar que os pontos são adicionados apenas uma vez.
+7. Testar cliques repetidos para identificar possíveis duplicações.
+8. Editar uma meta e verificar se a pontuação permanece correta.
+9. Excluir uma meta e verificar se os dados e a pontuação permanecem consistentes.
+10. Reiniciar o aplicativo e verificar se o estado das metas e o saldo continuam corretos.
+
+Execute as verificações e testes disponíveis e corrija eventuais problemas introduzidos pelas alterações.
+
+## 7. Relatório final
+
+Ao concluir, apresentar:
+
+- Arquivos modificados.
+- Alterações realizadas em cada arquivo.
+- Como funciona agora a separação das metas.
+- Como funciona a contabilização dos pontos.
+- Testes executados e resultados.
+- Problemas encontrados e eventuais pendências.
+
+**INSTRUÇÃO FINAL:** implemente as alterações diretamente no projeto existente. Faça mudanças pequenas, seguras e bem integradas à arquitetura atual. Não aproveite esta tarefa para refatorar outras partes do aplicativo. Priorize a estabilidade, a integridade dos dados e o funcionamento correto de todas as funcionalidades existentes.
