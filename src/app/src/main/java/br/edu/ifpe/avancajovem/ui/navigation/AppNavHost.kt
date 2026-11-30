@@ -33,10 +33,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import br.edu.ifpe.avancajovem.data.repository.AvancaJovemRepository
+import br.edu.ifpe.avancajovem.ui.features.arquivadas.ArquivadasScreen
+import br.edu.ifpe.avancajovem.ui.features.arquivadas.ArquivadasViewModel
 import br.edu.ifpe.avancajovem.ui.features.historico.HistoricoScreen
 import br.edu.ifpe.avancajovem.ui.features.historico.HistoricoViewModel
 import br.edu.ifpe.avancajovem.ui.features.home.HomeScreen
 import br.edu.ifpe.avancajovem.ui.features.home.HomeViewModel
+import br.edu.ifpe.avancajovem.ui.features.lixeira.LixeiraScreen
+import br.edu.ifpe.avancajovem.ui.features.lixeira.LixeiraViewModel
 import br.edu.ifpe.avancajovem.ui.features.meta.CriarMetaScreen
 import br.edu.ifpe.avancajovem.ui.features.meta.CriarMetaViewModel
 import br.edu.ifpe.avancajovem.ui.features.meta.DetalheMetaScreen
@@ -156,6 +160,12 @@ fun AppNavHost(
                     },
                     onNavigateToDetalheMeta = { metaId ->
                         navController.navigate(NavTarget.DetalheMeta.createRoute(metaId))
+                    },
+                    onNavigateToLixeira = {
+                        navController.navigate(NavTarget.Lixeira.route)
+                    },
+                    onNavigateToArquivadas = {
+                        navController.navigate(NavTarget.Arquivadas.route)
                     }
                 )
             }
@@ -202,6 +212,31 @@ fun AppNavHost(
                     factory = RecompensasViewModel.Factory(repository)
                 )
                 RecompensasScreen(viewModel = viewModel)
+            }
+
+            // Lixeira Screen
+            composable(NavTarget.Lixeira.route) {
+                val viewModel: LixeiraViewModel = viewModel(
+                    factory = LixeiraViewModel.Factory(repository)
+                )
+                LixeiraScreen(
+                    viewModel = viewModel,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // Arquivadas Screen
+            composable(NavTarget.Arquivadas.route) {
+                val viewModel: ArquivadasViewModel = viewModel(
+                    factory = ArquivadasViewModel.Factory(repository)
+                )
+                ArquivadasScreen(
+                    viewModel = viewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToDetalheMeta = { metaId ->
+                        navController.navigate(NavTarget.DetalheMeta.createRoute(metaId))
+                    }
+                )
             }
         }
     }
