@@ -1,0 +1,230 @@
+# CONTINUIDADE DA ATIVIDADE — ETAPAS 3 E 4: VERSÃO E BUILD ASSINADO
+
+## Instrução principal
+
+Retomar a atividade de configuração de identidade e release do projeto Android Avança Jovem, dando continuidade ao trabalho que já havia sido iniciado e interrompido devido ao limite de solicitações por hora.
+
+O objetivo é analisar o estado atual do projeto, identificar exatamente o que já foi realizado e concluir corretamente as etapas 3 e 4 da atividade proposta pelo professor.
+
+**Não recomeçar o trabalho desnecessariamente. Não desfazer configurações já concluídas e aprovadas.**
+
+Antes de qualquer alteração, analisar os arquivos existentes, o histórico de alterações disponível e o estado atual do Git.
+
+## Contexto da atividade
+
+O professor solicitou:
+
+### Etapa 3 — Versão
+
+Definir no arquivo `app/build.gradle.kts`:
+
+- `applicationId`;
+- `versionCode`;
+- `versionName`.
+
+O identificador do aplicativo deve ser definitivo e coerente com o projeto.
+
+O `versionCode` deve ser um número inteiro positivo, respeitando a regra de incremento entre versões.
+
+O `versionName` deve representar corretamente a versão de lançamento solicitada.
+
+### Etapa 4 — Build assinado
+
+Gerar um APK assinado em modo Release utilizando o procedimento oficial do Android Studio:
+
+1. Build.
+2. Generate Signed App Bundle / APK.
+3. APK.
+4. Selecionar ou criar a keystore do grupo.
+5. Configurar as informações de assinatura.
+6. Selecionar a variante Release.
+7. Gerar o APK assinado.
+
+A keystore deve ser única para o grupo.
+
+## REGRAS OBRIGATÓRIAS DE SEGURANÇA
+
+1. Nunca colocar senhas da keystore diretamente no código.
+2. Nunca inserir senhas em arquivos `build.gradle.kts`, scripts, prompts, logs ou documentos versionados.
+3. Nunca enviar a keystore para o GitHub.
+4. Verificar se o `.gitignore` contém as entradas `*.jks` e `*.keystore`.
+5. Não excluir, substituir ou recriar uma keystore existente sem autorização explícita.
+6. Não solicitar que o usuário revele suas senhas.
+7. Se já existir uma keystore do grupo, preservar sua utilização.
+8. Caso seja necessário criar uma keystore, orientar o usuário a realizar essa etapa pelo assistente oficial do Android Studio.
+9. Não criar uma assinatura improvisada ou alterar o processo de assinatura para contornar o assistente.
+10. Não publicar arquivos APK ou keystore diretamente no repositório Git.
+
+## FASE 1 — DIAGNÓSTICO DO ESTADO ATUAL
+
+Antes de modificar qualquer arquivo:
+
+1. Verificar a branch atual e o estado do Git.
+2. Identificar alterações locais ainda não commitadas.
+3. Verificar se existem alterações anteriores da atividade que precisam ser preservadas.
+4. Analisar o arquivo `app/build.gradle.kts`.
+5. Analisar o catálogo de versões `gradle/libs.versions.toml`, caso exista.
+6. Analisar o arquivo `settings.gradle.kts`.
+7. Verificar o `AndroidManifest.xml`.
+8. Verificar o `.gitignore`.
+9. Identificar o `applicationId` e o `namespace` atuais.
+10. Verificar se já existe configuração de assinatura Release.
+11. Verificar se existe uma keystore do grupo e se sua localização está protegida.
+12. Verificar se o projeto compila atualmente em Debug.
+
+Existe um histórico de divergência entre os identificadores `com.example.avanca_jovem` e `br.edu.ifpe.avancajovem`.
+
+Investigar essa divergência antes de definir o identificador definitivo.
+
+Não presumir qual é o correto. Utilizar o contexto do projeto, as configurações existentes e as decisões do grupo.
+
+**Não alterar o `applicationId` sem apresentar a análise e confirmar que a mudança é segura.**
+
+## FASE 2 — CONCLUIR A ETAPA 3: VERSÃO
+
+Após o diagnóstico:
+
+1. Definir o `applicationId` definitivo, respeitando as decisões do grupo.
+2. Definir `versionCode` como inteiro positivo.
+3. Definir `versionName` de acordo com a versão solicitada pelo professor.
+4. Preservar o `namespace` correto.
+5. Verificar se as configurações estão no módulo correto.
+6. Evitar alterações desnecessárias nas demais configurações do Gradle.
+7. Verificar se não existem identificadores conflitantes em outros arquivos.
+8. Sincronizar o Gradle.
+9. Compilar o projeto em Debug.
+10. Verificar se a aplicação continua iniciando e funcionando normalmente.
+
+Não considerar a etapa concluída apenas porque os valores foram escritos no arquivo. É necessário verificar se o Gradle reconhece as configurações.
+
+## FASE 3 — PREPARAÇÃO PARA A ETAPA 4
+
+Antes de gerar o APK:
+
+1. Verificar se o projeto compila em Release.
+2. Verificar se as dependências estão resolvidas.
+3. Verificar se não existem erros de configuração.
+4. Verificar se o `.gitignore` protege a keystore e os arquivos sensíveis.
+5. Verificar se não existem senhas ou credenciais expostas.
+6. Identificar se o grupo já possui uma keystore compartilhada.
+7. Confirmar que a assinatura será feita com a keystore correta do grupo.
+
+Se ainda não existir uma keystore, explicar ao usuário como criá-la pelo Android Studio.
+
+Não tentar criar ou configurar automaticamente a assinatura contendo senhas.
+
+## FASE 4 — CONCLUIR A ETAPA 4: BUILD ASSINADO
+
+A geração final do APK assinado deverá utilizar obrigatoriamente o Android Studio.
+
+Procedimento:
+
+1. Abrir o menu Build.
+2. Selecionar Generate Signed App Bundle / APK.
+3. Selecionar APK.
+4. Informar a keystore do grupo ou criar uma pelo assistente, se necessário.
+5. Selecionar a variante Release.
+6. Concluir o processo de assinatura.
+7. Gerar o APK.
+
+Se você não possuir acesso à interface gráfica do Android Studio, não afirme que gerou o APK assinado. Nesse caso, prepare o projeto e oriente o usuário a concluir essa operação manualmente.
+
+Não substituir esse procedimento por um APK Debug ou por um APK Release não assinado.
+
+## FASE 5 — VERIFICAÇÃO DA APLICAÇÃO
+
+Depois da configuração:
+
+Verificar, sempre que possível:
+
+- Sincronização do Gradle.
+- Compilação Debug.
+- Compilação Release.
+- Existência do APK gerado.
+- Assinatura válida do APK.
+- Identificador do aplicativo dentro do APK.
+- Versão e código de versão.
+- Integridade da configuração de assinatura.
+- Ausência de credenciais expostas.
+- Ausência de keystore no Git.
+
+Realizar também testes funcionais, quando houver dispositivo disponível:
+
+1. Instalar o APK Release.
+2. Abrir o aplicativo.
+3. Navegar pelas telas principais.
+4. Testar as funcionalidades existentes.
+5. Cadastrar e consultar dados.
+6. Fechar e abrir novamente o aplicativo.
+7. Verificar se os dados continuam persistidos.
+8. Verificar se não há fechamento inesperado.
+
+Não afirmar que os testes em dispositivo foram realizados se não houver evidência de execução.
+
+## FASE 6 — GIT E ENTREGA
+
+A atividade exige:
+
+- Branch `feature/identidade-e-release`.
+- Commits separados.
+- Pull Request para integração.
+- Release `v0.9-beta` no GitHub.
+- APK `app-release.apk` anexado à Release.
+- APK fora do repositório Git.
+
+Antes de realizar qualquer operação no Git:
+
+1. Verificar a branch atual.
+2. Preservar alterações existentes.
+3. Não descartar arquivos ou commits de outros integrantes.
+4. Não realizar merge ou push sem autorização.
+5. Não criar uma Release no GitHub sem autorização explícita.
+
+Orientar a organização da entrega conforme o enunciado do professor.
+
+## RESTRIÇÕES
+
+- Não modificar funcionalidades do aplicativo que não estejam relacionadas às etapas 3 e 4.
+- Não alterar telas, ViewModels, repositórios ou banco Room sem necessidade comprovada.
+- Não implementar Firebase ou login Google nesta atividade.
+- Não modificar a arquitetura existente.
+- Não apagar configurações já realizadas.
+- Não criar outra keystore se o grupo já possuir uma.
+- Não colocar senhas em arquivos versionados.
+- Não fazer commits, pushes, merges ou publicações sem autorização.
+- Não inventar resultados de testes.
+- Não considerar o aplicativo 100% funcional apenas porque compilou.
+
+## RESULTADO ESPERADO
+
+Ao concluir, apresentar um relatório contendo:
+
+1. O que já estava pronto quando a atividade foi retomada.
+2. O que foi corrigido ou configurado.
+3. O `applicationId` definitivo e a justificativa.
+4. O `versionCode` e o `versionName` definidos.
+5. O resultado da sincronização do Gradle.
+6. O resultado da compilação Debug.
+7. O resultado da compilação Release.
+8. A situação da keystore do grupo, sem revelar informações confidenciais.
+9. Se o APK assinado foi efetivamente gerado.
+10. O caminho exato do APK, caso tenha sido gerado.
+11. O resultado da verificação da assinatura.
+12. Os testes funcionais realizados e seus resultados.
+13. O que ainda depende de ação manual do usuário.
+14. O que falta para cumprir integralmente a entrega do professor.
+
+### Critério de conclusão
+
+As etapas 3 e 4 somente poderão ser consideradas concluídas quando:
+
+- A configuração de versão estiver correta.
+- O projeto compilar em Release.
+- O APK estiver efetivamente assinado.
+- A assinatura tiver sido verificada.
+- A keystore estiver protegida.
+- A aplicação tiver sido testada conforme as possibilidades disponíveis.
+
+Se alguma etapa depender de uma ação manual, explicar exatamente o que o usuário deverá fazer.
+
+**Comece pela análise do estado atual e prossiga até onde for possível com segurança. Não pare apenas na apresentação de um plano se puder executar as alterações autorizadas.**
