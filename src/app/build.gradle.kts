@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "com.example.avanca_jovem"
+    namespace = "br.edu.ifpe.avancajovem"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.avanca_jovem"
+        applicationId = "br.edu.ifpe.avancajovem"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0"
+        versionName = "0.9-beta"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

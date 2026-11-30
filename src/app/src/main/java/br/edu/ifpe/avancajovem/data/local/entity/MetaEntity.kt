@@ -11,14 +11,16 @@ data class MetaEntity(
     val titulo: String,
     val descricao: String,
     val pontos: Int,
-    val concluida: Boolean
+    val concluida: Boolean,
+    val recompensa: String = ""
 ) {
     fun toDomain(): Meta = Meta(
         id = id,
         titulo = titulo,
         descricao = descricao,
         pontos = pontos,
-        concluida = concluida
+        concluida = concluida,
+        recompensa = recompensa
     )
 
     companion object {
@@ -27,7 +29,8 @@ data class MetaEntity(
             titulo = meta.titulo,
             descricao = meta.descricao,
             pontos = meta.pontos,
-            concluida = meta.concluida
+            concluida = meta.concluida,
+            recompensa = meta.recompensa
         )
     }
 }

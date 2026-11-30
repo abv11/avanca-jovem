@@ -1,4 +1,4 @@
-package com.example.avanca_jovem
+package br.edu.ifpe.avancajovem
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity

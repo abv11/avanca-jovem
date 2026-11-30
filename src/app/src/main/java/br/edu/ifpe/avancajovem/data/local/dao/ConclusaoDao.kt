@@ -21,6 +21,9 @@ interface ConclusaoDao {
     @Query("SELECT * FROM conclusao WHERE metaId = :metaId LIMIT 1")
     suspend fun getConclusaoByMetaId(metaId: Long): ConclusaoEntity?
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertConclusao(conclusao: ConclusaoEntity): Long
+
+    @Query("DELETE FROM conclusao WHERE metaId = :metaId")
+    suspend fun deleteConclusaoByMetaId(metaId: Long)
 }
