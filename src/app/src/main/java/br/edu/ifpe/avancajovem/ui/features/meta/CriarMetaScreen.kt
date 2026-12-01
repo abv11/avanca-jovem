@@ -48,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import br.edu.ifpe.avancajovem.R
 import br.edu.ifpe.avancajovem.ui.components.ErrorMessage
 import br.edu.ifpe.avancajovem.ui.theme.AmberAccent
 import br.edu.ifpe.avancajovem.ui.theme.BluePrimary
@@ -155,6 +157,28 @@ fun CriarMetaScreen(
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     ),
                     maxLines = 4
+                )
+            }
+
+            // Reward Field
+            Column {
+                Text(
+                    text = stringResource(id = R.string.label_recompensa),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = uiState.recompensa,
+                    onValueChange = { viewModel.onRecompensaChange(it) },
+                    placeholder = { Text(stringResource(id = R.string.placeholder_recompensa)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = BluePrimary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    ),
+                    singleLine = true
                 )
             }
 

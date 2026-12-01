@@ -37,7 +37,7 @@ class AvancaJovemRepository(private val database: AppDatabase) {
 
     val historicoFlow: Flow<List<HistoricoItem>> = conclusaoDao.getHistoricoFlow()
 
-    suspend fun criarMeta(titulo: String, descricao: String, pontos: Int): Result<Long> {
+    suspend fun criarMeta(titulo: String, descricao: String, pontos: Int, recompensa: String = ""): Result<Long> {
         return try {
             val titleTrimmed = titulo.trim()
             if (titleTrimmed.isEmpty()) {
@@ -51,7 +51,8 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                 titulo = titleTrimmed,
                 descricao = descricao.trim(),
                 pontos = pontos,
-                concluida = false
+                concluida = false,
+                recompensa = recompensa.trim()
             )
             val newId = metaDao.insertMeta(metaEntity)
             Result.success(newId)
@@ -61,8 +62,61 @@ class AvancaJovemRepository(private val database: AppDatabase) {
     }
 
     /**
+     * Alterna o estado de conclusão de uma meta (Toggle).
+     * Se estiver concluída, passa a ser pendente e remove os pontos recebidos.
+     * Se estiver pendente, passa a ser concluída e adiciona os pontos.
+     */
+    suspend fun alternarConclusaoMeta(metaId: Long): Result<Boolean> {
+        return try {
+            database.withTransaction {
+                val metaEntity = metaDao.getMetaById(metaId)
+                    ?: return@withTransaction Result.failure(NoSuchElementException("Meta não encontrada."))
+
+                val novoEstado = !metaEntity.concluida
+                val metaAtualizada = metaEntity.copy(concluida = novoEstado)
+                metaDao.updateMeta(metaAtualizada)
+
+                var estudante = estudanteDao.getEstudanteSync(1L)
+                if (estudante == null) {
+                    estudante = EstudanteEntity(id = 1L, nome = "Estudante", pontos = 0)
+                    estudanteDao.insertOrUpdate(estudante)
+                }
+
+                if (novoEstado) {
+                    val conclusaoExistente = conclusaoDao.getConclusaoByMetaId(metaId)
+                    if (conclusaoExistente == null) {
+                        val conclusao = ConclusaoEntity(
+                            metaId = metaId,
+                            dataConclusao = System.currentTimeMillis(),
+                            pontosRecebidos = metaEntity.pontos
+                        )
+                        conclusaoDao.insertConclusao(conclusao)
+                        estudanteDao.addPontos(1L, metaEntity.pontos)
+                    }
+                } else {
+                    val conclusaoExistente = conclusaoDao.getConclusaoByMetaId(metaId)
+                    val pontosRemover = conclusaoExistente?.pontosRecebidos ?: metaEntity.pontos
+                    if (conclusaoExistente != null) {
+                        conclusaoDao.deleteConclusaoByMetaId(metaId)
+                    }
+                    val estudanteAtual = estudanteDao.getEstudanteSync(1L)
+                    val saldoAtual = estudanteAtual?.pontos ?: 0
+                    val novoSaldo = maxOf(0, saldoAtual - pontosRemover)
+                    estudanteDao.insertOrUpdate(
+                        (estudanteAtual ?: EstudanteEntity(id = 1L, nome = "Estudante", pontos = 0)).copy(pontos = novoSaldo)
+                    )
+                }
+
+                Result.success(novoEstado)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
      * REGRA CRÍTICA DE NEGÓCIO:
-     * Uma meta só pode gerar pontos UMA VEZ.
+     * Uma meta só pode gerar pontos UMA VEZ por conclusão.
      */
     suspend fun concluirMeta(metaId: Long): Result<Boolean> {
         return try {
@@ -75,33 +129,26 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                     return@withTransaction Result.success(false)
                 }
 
-                // Verificar se já existe registro em Conclusao
-                val conclusaoExistente = conclusaoDao.getConclusaoByMetaId(metaId)
-                if (conclusaoExistente != null) {
-                    // Garantir flag concluida true e sair
-                    metaDao.updateMeta(metaEntity.copy(concluida = true))
-                    return@withTransaction Result.success(false)
-                }
-
                 // Mark meta as completed
                 val metaConcluida = metaEntity.copy(concluida = true)
                 metaDao.updateMeta(metaConcluida)
 
-                // Register conclusion
-                val conclusao = ConclusaoEntity(
-                    metaId = metaId,
-                    dataConclusao = System.currentTimeMillis(),
-                    pontosRecebidos = metaEntity.pontos
-                )
-                conclusaoDao.insertConclusao(conclusao)
+                val conclusaoExistente = conclusaoDao.getConclusaoByMetaId(metaId)
+                if (conclusaoExistente == null) {
+                    val conclusao = ConclusaoEntity(
+                        metaId = metaId,
+                        dataConclusao = System.currentTimeMillis(),
+                        pontosRecebidos = metaEntity.pontos
+                    )
+                    conclusaoDao.insertConclusao(conclusao)
 
-                // Add points to student
-                var estudante = estudanteDao.getEstudanteSync(1L)
-                if (estudante == null) {
-                    estudante = EstudanteEntity(id = 1L, nome = "Estudante", pontos = 0)
-                    estudanteDao.insertOrUpdate(estudante)
+                    var estudante = estudanteDao.getEstudanteSync(1L)
+                    if (estudante == null) {
+                        estudante = EstudanteEntity(id = 1L, nome = "Estudante", pontos = 0)
+                        estudanteDao.insertOrUpdate(estudante)
+                    }
+                    estudanteDao.addPontos(1L, metaEntity.pontos)
                 }
-                estudanteDao.addPontos(1L, metaEntity.pontos)
 
                 Result.success(true)
             }
@@ -112,18 +159,30 @@ class AvancaJovemRepository(private val database: AppDatabase) {
 
     suspend fun deleteMeta(metaId: Long): Result<Boolean> {
         return try {
-            val meta = metaDao.getMetaById(metaId)
-            if (meta != null) {
+            database.withTransaction {
+                val meta = metaDao.getMetaById(metaId)
+                    ?: return@withTransaction Result.failure(NoSuchElementException("Meta não encontrada."))
+
+                if (meta.concluida) {
+                    val conclusaoExistente = conclusaoDao.getConclusaoByMetaId(metaId)
+                    val pontosRemover = conclusaoExistente?.pontosRecebidos ?: meta.pontos
+                    if (conclusaoExistente != null) {
+                        conclusaoDao.deleteConclusaoByMetaId(metaId)
+                    }
+                    val estudanteAtual = estudanteDao.getEstudanteSync(1L)
+                    if (estudanteAtual != null) {
+                        val novoSaldo = maxOf(0, estudanteAtual.pontos - pontosRemover)
+                        estudanteDao.insertOrUpdate(estudanteAtual.copy(pontos = novoSaldo))
+                    }
+                }
+
                 metaDao.deleteMeta(meta)
                 Result.success(true)
-            } else {
-                Result.failure(NoSuchElementException("Meta não encontrada."))
             }
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-
 
     suspend fun upsertRecompensa(nome: String, descricao: String, pontos: Int, id: Long = 0L): Result<Long> {
         return try {
@@ -151,6 +210,32 @@ class AvancaJovemRepository(private val database: AppDatabase) {
     suspend fun deleteRecompensa(recompensa: Recompensa): Result<Boolean> {
         return try {
             recompensaDao.deleteRecompensa(RecompensaEntity.fromDomain(recompensa))
+            Result.success(true)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun atualizarMeta(id: Long, titulo: String, descricao: String, pontos: Int, recompensa: String = ""): Result<Boolean> {
+        return try {
+            val titleTrimmed = titulo.trim()
+            if (titleTrimmed.isEmpty()) {
+                return Result.failure(IllegalArgumentException("Digite um título para sua meta."))
+            }
+            if (pontos <= 0) {
+                return Result.failure(IllegalArgumentException("Informe uma quantidade válida de pontos."))
+            }
+
+            val metaExistente = metaDao.getMetaById(id)
+                ?: return Result.failure(NoSuchElementException("Meta não encontrada."))
+
+            val metaAtualizada = metaExistente.copy(
+                titulo = titleTrimmed,
+                descricao = descricao.trim(),
+                pontos = pontos,
+                recompensa = recompensa.trim()
+            )
+            metaDao.updateMeta(metaAtualizada)
             Result.success(true)
         } catch (e: Exception) {
             Result.failure(e)

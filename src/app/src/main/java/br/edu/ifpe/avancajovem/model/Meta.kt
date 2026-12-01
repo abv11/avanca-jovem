@@ -5,5 +5,6 @@ data class Meta(
     val titulo: String,
     val descricao: String = "",
     val pontos: Int,
-    val concluida: Boolean = false
+    val concluida: Boolean = false,
+    val recompensa: String = ""
 )

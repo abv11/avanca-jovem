@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Avança Jovem</string>
+    <string name="label_recompensa">Recompensa (opcional)</string>
+    <string name="placeholder_recompensa">Ex.: Assistir um filme, descansar</string>
+    <string name="msg_meta_concluida_com_recompensa">Parabéns! Você conquistou sua recompensa: %1$s 🎉</string>
+    <string name="msg_meta_concluida_sucesso">Parabéns! Meta concluída com sucesso! 🎉</string>
 </resources>

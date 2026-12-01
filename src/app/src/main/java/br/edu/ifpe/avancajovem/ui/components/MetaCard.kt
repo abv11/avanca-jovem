@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Star
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +44,7 @@ import br.edu.ifpe.avancajovem.ui.theme.GreenSuccessBackground
 fun MetaCard(
     meta: Meta,
     onClick: () -> Unit,
+    onToggleConclusao: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -60,7 +63,7 @@ fun MetaCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Icon indicator
+            // Icon indicator (Clickable toggle)
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -68,12 +71,13 @@ fun MetaCard(
                     .background(
                         if (meta.concluida) GreenSuccess.copy(alpha = 0.2f)
                         else BluePrimary.copy(alpha = 0.1f)
-                    ),
+                    )
+                    .clickable { onToggleConclusao() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (meta.concluida) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                    contentDescription = if (meta.concluida) "Concluída" else "Pendente",
+                    contentDescription = if (meta.concluida) "Desconcluir meta" else "Concluir meta",
                     tint = if (meta.concluida) GreenSuccess else BluePrimary,
                     modifier = Modifier.size(24.dp)
                 )
@@ -87,8 +91,11 @@ fun MetaCard(
             ) {
                 Text(
                     text = meta.titulo,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        textDecoration = if (meta.concluida) TextDecoration.LineThrough else TextDecoration.None
+                    ),
+                    color = if (meta.concluida) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -97,11 +104,38 @@ fun MetaCard(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = meta.descricao,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            textDecoration = if (meta.concluida) TextDecoration.LineThrough else TextDecoration.None
+                        ),
+                        color = if (meta.concluida) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+
+                if (meta.recompensa.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CardGiftcard,
+                            contentDescription = null,
+                            tint = if (meta.concluida) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else BluePrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = meta.recompensa,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = FontWeight.Medium,
+                                textDecoration = if (meta.concluida) TextDecoration.LineThrough else TextDecoration.None
+                            ),
+                            color = if (meta.concluida) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else BluePrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -109,7 +143,7 @@ fun MetaCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Status Badge
+                    // Status Badge (Clickable toggle)
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -117,6 +151,7 @@ fun MetaCard(
                                 if (meta.concluida) GreenSuccess.copy(alpha = 0.15f)
                                 else Color(0xFFF3F4F6)
                             )
+                            .clickable { onToggleConclusao() }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
