@@ -12,3 +12,4 @@ sealed interface UiState {
         val metas: List<Meta> = emptyList()
     ) : UiState
 }
+

@@ -15,6 +15,12 @@ interface RecompensaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(recompensas: List<RecompensaEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRecompensa(recompensa: RecompensaEntity): Long
+
+    @androidx.room.Delete
+    suspend fun deleteRecompensa(recompensa: RecompensaEntity)
+
     @Query("SELECT COUNT(*) FROM recompensa")
     suspend fun countRecompensas(): Int
 }
