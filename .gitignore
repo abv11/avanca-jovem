@@ -25,3 +25,7 @@ secrets.properties
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Firebase: não enviar configuração ao GitHub
+google-services.json
+**/google-services.json
