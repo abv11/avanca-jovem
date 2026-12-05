@@ -1,6 +1,8 @@
 package br.edu.ifpe.avancajovem.ui.navigation
 
 sealed class NavTarget(val route: String) {
+    object Login : NavTarget("login")
+    object Profile : NavTarget("profile")
     object Home : NavTarget("home")
     object CriarMeta : NavTarget("criar_meta")
     object DetalheMeta : NavTarget("detalhe_meta/{metaId}") {
