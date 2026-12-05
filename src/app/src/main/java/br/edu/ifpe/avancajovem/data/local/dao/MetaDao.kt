@@ -11,14 +11,17 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MetaDao {
-    @Query("SELECT * FROM meta ORDER BY id DESC")
-    fun getAllMetasFlow(): Flow<List<MetaEntity>>
+    @Query("SELECT * FROM meta WHERE ownerUid = :ownerUid AND deleted = 0 ORDER BY id DESC")
+    fun getAllMetasFlow(ownerUid: String): Flow<List<MetaEntity>>
 
-    @Query("SELECT * FROM meta WHERE id = :id LIMIT 1")
-    fun getMetaByIdFlow(id: Long): Flow<MetaEntity?>
+    @Query("SELECT * FROM meta WHERE id = :id AND ownerUid = :ownerUid LIMIT 1")
+    fun getMetaByIdFlow(id: Long, ownerUid: String): Flow<MetaEntity?>
 
-    @Query("SELECT * FROM meta WHERE id = :id LIMIT 1")
-    suspend fun getMetaById(id: Long): MetaEntity?
+    @Query("SELECT * FROM meta WHERE id = :id AND ownerUid = :ownerUid LIMIT 1")
+    suspend fun getMetaById(id: Long, ownerUid: String): MetaEntity?
+
+    @Query("SELECT * FROM meta WHERE ownerUid = :ownerUid")
+    suspend fun getMetasByOwner(ownerUid: String): List<MetaEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMeta(meta: MetaEntity): Long
@@ -31,4 +34,7 @@ interface MetaDao {
 
     @Query("SELECT COUNT(*) FROM meta")
     suspend fun countMetas(): Int
+
+    @Query("SELECT COUNT(*) FROM meta WHERE ownerUid = :ownerUid")
+    suspend fun countMetasByOwner(ownerUid: String): Int
 }
