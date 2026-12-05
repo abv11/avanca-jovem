@@ -7,6 +7,8 @@ import br.edu.ifpe.avancajovem.data.local.entity.ConclusaoEntity
 import br.edu.ifpe.avancajovem.data.local.entity.EstudanteEntity
 import br.edu.ifpe.avancajovem.data.local.entity.LegacyMigrationEntity
 import br.edu.ifpe.avancajovem.data.local.entity.MetaEntity
+import br.edu.ifpe.avancajovem.data.local.entity.RecompensaEntity
+import br.edu.ifpe.avancajovem.model.Conclusao
 import br.edu.ifpe.avancajovem.model.Estudante
 import br.edu.ifpe.avancajovem.model.HistoricoItem
 import br.edu.ifpe.avancajovem.model.Meta
@@ -284,13 +286,39 @@ class AvancaJovemRepository(private val database: AppDatabase) {
         }
     }
 
-    suspend fun atualizarMeta(
-        id: Long,
-        titulo: String,
-        descricao: String,
-        pontos: Int,
-        recompensa: String = ""
-    ): Result<Boolean> {
+    suspend fun upsertRecompensa(nome: String, descricao: String, pontos: Int, id: Long = 0L): Result<Long> {
+        return try {
+            val nomeTrimmed = nome.trim()
+            if (nomeTrimmed.isEmpty()) {
+                return Result.failure(IllegalArgumentException("O nome da recompensa não pode ser vazio."))
+            }
+            if (pontos <= 0) {
+                return Result.failure(IllegalArgumentException("Informe uma pontuação válida."))
+            }
+
+            val entity = RecompensaEntity(
+                id = id,
+                nome = nomeTrimmed,
+                descricao = descricao.trim(),
+                pontosNecessarios = pontos
+            )
+            val resultId = recompensaDao.insertRecompensa(entity)
+            Result.success(resultId)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteRecompensa(recompensa: Recompensa): Result<Boolean> {
+        return try {
+            recompensaDao.deleteRecompensa(RecompensaEntity.fromDomain(recompensa))
+            Result.success(true)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun atualizarMeta(id: Long, titulo: String, descricao: String, pontos: Int, recompensa: String = ""): Result<Boolean> {
         return try {
             val titleTrimmed = titulo.trim()
             if (titleTrimmed.isEmpty()) {

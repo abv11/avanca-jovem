@@ -59,6 +59,25 @@ class RecompensasViewModel(private val repository: AvancaJovemRepository) : View
         _uiState.update { it.copy(errorMessage = null) }
     }
 
+
+    fun upsertRecompensa(nome: String, descricao: String, pontos: Int, id: Long = 0L) {
+        viewModelScope.launch {
+            repository.upsertRecompensa(nome, descricao, pontos, id)
+                .onFailure { e ->
+                    _uiState.update { it.copy(errorMessage = "Erro ao salvar recompensa: ${e.localizedMessage}") }
+                }
+        }
+    }
+
+    fun deletarRecompensa(recompensa: Recompensa) {
+        viewModelScope.launch {
+            repository.deleteRecompensa(recompensa)
+                .onFailure { e ->
+                    _uiState.update { it.copy(errorMessage = "Erro ao remover recompensa: ${e.localizedMessage}") }
+                }
+        }
+    }
+
     class Factory(private val repository: AvancaJovemRepository) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
