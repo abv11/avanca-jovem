@@ -23,4 +23,7 @@ interface RecompensaDao {
 
     @Query("SELECT COUNT(*) FROM recompensa")
     suspend fun countRecompensas(): Int
+
+    @Query("SELECT * FROM recompensa WHERE pontosNecessarios <= :pontosEstudante ORDER BY pontosNecessarios ASC")
+    fun getRecompensasDisponiveisParaEstudante(pontosEstudante: Int): Flow<List<RecompensaEntity>>
 }

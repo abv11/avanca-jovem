@@ -6,11 +6,13 @@ import androidx.lifecycle.viewModelScope
 import br.edu.ifpe.avancajovem.data.repository.AvancaJovemRepository
 import br.edu.ifpe.avancajovem.model.Estudante
 import br.edu.ifpe.avancajovem.model.Recompensa
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -21,6 +23,7 @@ data class RecompensasUiState(
     val errorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RecompensasViewModel(private val repository: AvancaJovemRepository) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RecompensasUiState())
@@ -32,16 +35,16 @@ class RecompensasViewModel(private val repository: AvancaJovemRepository) : View
 
     private fun loadData() {
         viewModelScope.launch {
-            combine(
-                repository.estudanteFlow,
-                repository.recompensasFlow
-            ) { estudante, recompensas ->
-                RecompensasUiState(
-                    isLoading = false,
-                    estudante = estudante,
-                    recompensas = recompensas,
-                    errorMessage = null
-                )
+            // Alterado para observar o fluxo do estudante e usar os pontos dele para filtrar as recompensas disponíveis
+            repository.estudanteFlow.flatMapLatest { estudante ->
+                repository.getRecompensasDisponiveisFlow(estudante.pontos).map { recompensasDisponiveis ->
+                    RecompensasUiState(
+                        isLoading = false,
+                        estudante = estudante,
+                        recompensas = recompensasDisponiveis,
+                        errorMessage = null
+                    )
+                }
             }.catch { e ->
                 _uiState.update {
                     it.copy(
