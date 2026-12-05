@@ -4,27 +4,88 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import br.edu.ifpe.avancajovem.data.local.dao.ConclusaoDao
 import br.edu.ifpe.avancajovem.data.local.dao.EstudanteDao
+import br.edu.ifpe.avancajovem.data.local.dao.LegacyMigrationDao
 import br.edu.ifpe.avancajovem.data.local.dao.MetaDao
 import br.edu.ifpe.avancajovem.data.local.dao.RecompensaDao
 import br.edu.ifpe.avancajovem.data.local.entity.ConclusaoEntity
 import br.edu.ifpe.avancajovem.data.local.entity.EstudanteEntity
+import br.edu.ifpe.avancajovem.data.local.entity.LegacyMigrationEntity
 import br.edu.ifpe.avancajovem.data.local.entity.MetaEntity
 import br.edu.ifpe.avancajovem.data.local.entity.RecompensaEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `student_new` (
+                `id` INTEGER NOT NULL,
+                `nome` TEXT NOT NULL,
+                `pontos` INTEGER NOT NULL,
+                `ownerUid` TEXT NOT NULL,
+                `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                `revision` INTEGER NOT NULL DEFAULT 1,
+                `deleted` INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(`id`, `ownerUid`)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO `student_new` (`id`, `nome`, `pontos`, `ownerUid`)
+            SELECT `id`, `nome`, `pontos`, '$LEGACY_OWNER_UID'
+            FROM `estudante`
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE `estudante`")
+        db.execSQL("ALTER TABLE `student_new` RENAME TO `estudante`")
+
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `ownerUid` TEXT NOT NULL DEFAULT '$LEGACY_OWNER_UID'")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `remoteId` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `revision` INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `deleted` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE `meta` SET `remoteId` = 'legacy-meta-' || `id` WHERE `remoteId` = ''")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_meta_ownerUid` ON `meta` (`ownerUid`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_meta_remoteId` ON `meta` (`remoteId`)")
+
+        db.execSQL("ALTER TABLE `conclusao` ADD COLUMN `ownerUid` TEXT NOT NULL DEFAULT '$LEGACY_OWNER_UID'")
+        db.execSQL("ALTER TABLE `conclusao` ADD COLUMN `remoteId` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `conclusao` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `conclusao` ADD COLUMN `revision` INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE `conclusao` ADD COLUMN `deleted` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE `conclusao` SET `remoteId` = 'legacy-conclusao-' || `id` WHERE `remoteId` = ''")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_conclusao_ownerUid` ON `conclusao` (`ownerUid`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_conclusao_remoteId` ON `conclusao` (`remoteId`)")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `legacy_migration` (
+                `ownerUid` TEXT NOT NULL,
+                `status` TEXT NOT NULL,
+                `migratedAt` INTEGER NOT NULL,
+                PRIMARY KEY(`ownerUid`)
+            )
+            """.trimIndent()
+        )
+    }
+}
+
 @Database(
     entities = [
         EstudanteEntity::class,
         MetaEntity::class,
         RecompensaEntity::class,
-        ConclusaoEntity::class
+        ConclusaoEntity::class,
+        LegacyMigrationEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -32,6 +93,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun metaDao(): MetaDao
     abstract fun recompensaDao(): RecompensaDao
     abstract fun conclusaoDao(): ConclusaoDao
+    abstract fun legacyMigrationDao(): LegacyMigrationDao
 
     companion object {
         @Volatile
@@ -44,6 +106,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "avancajovem_database"
                 )
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(DatabaseCallback())
                 .build()
                 INSTANCE = instance
@@ -64,9 +127,14 @@ abstract class AppDatabase : RoomDatabase() {
 
         suspend fun seedDatabase(database: AppDatabase) {
             // Seed Estudante
-            if (database.estudanteDao().getEstudanteSync(1L) == null) {
+            if (database.estudanteDao().getEstudanteSync(1L, LEGACY_OWNER_UID) == null) {
                 database.estudanteDao().insertOrUpdate(
-                    EstudanteEntity(id = 1L, nome = "Estudante", pontos = 0)
+                    EstudanteEntity(
+                        id = 1L,
+                        nome = "Estudante",
+                        pontos = 0,
+                        ownerUid = LEGACY_OWNER_UID
+                    )
                 )
             }
 
@@ -109,7 +177,9 @@ abstract class AppDatabase : RoomDatabase() {
                         titulo = "Revisar matemática",
                         descricao = "Estudar equações do 2º grau e resolver 5 exercícios",
                         pontos = 20,
-                        concluida = false
+                        concluida = false,
+                        ownerUid = LEGACY_OWNER_UID,
+                        remoteId = "legacy-seed-revisar-matematica"
                     )
                 )
                 database.metaDao().insertMeta(
@@ -117,7 +187,9 @@ abstract class AppDatabase : RoomDatabase() {
                         titulo = "Ler 10 páginas de história",
                         descricao = "Leitura do capítulo sobre o Brasil Império",
                         pontos = 15,
-                        concluida = false
+                        concluida = false,
+                        ownerUid = LEGACY_OWNER_UID,
+                        remoteId = "legacy-seed-ler-historia"
                     )
                 )
             }

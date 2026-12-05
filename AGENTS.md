@@ -26,11 +26,18 @@ O agente deve se limitar a construir ou dar suporte apenas às seguintes funcion
 Não adicione código ou dependências para as seguintes funções:
 - Chat entre alunos e professores.
 - Sistema de mensagens ou notificações push.
-- Cadastro ou login com contas online (o app deve ser 100% offline).
-- Sincronização em nuvem.
+- Sincronização em nuvem fora da extensão Firebase aprovada.
 - Sistemas de punição ou exposição de alunos.
 - Avaliação automática da atenção por meio de câmera ou microfone.
 - Pagamentos ou compras reais.
+
+## Extensão Firebase aprovada
+- Login com Google e sincronização Firebase estão aprovados como uma extensão posterior ao MVP.
+- O Room continuará sendo obrigatório para operação offline e persistência local.
+- O Firestore poderá armazenar dados sincronizados por UID, mas não substituirá imediatamente o Room.
+- Dados pessoais serão particionados no Room pelo `ownerUid`.
+- Recompensas globais não serão particionadas por usuário.
+- Esta extensão só poderá alterar fluxos existentes após implementação e validação da migração do Room.
 
 ## Padrões de Código e Arquitetura
 - **Interface:** Desenvolvida inteiramente em Jetpack Compose. A interface deve ser limpa, sem poluição visual e adequada para o público-alvo (evitar visual infantil).

@@ -9,15 +9,15 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface EstudanteDao {
-    @Query("SELECT * FROM estudante WHERE id = :id LIMIT 1")
-    fun getEstudanteFlow(id: Long): Flow<EstudanteEntity?>
+    @Query("SELECT * FROM estudante WHERE id = :id AND ownerUid = :ownerUid AND deleted = 0 LIMIT 1")
+    fun getEstudanteFlow(id: Long, ownerUid: String): Flow<EstudanteEntity?>
 
-    @Query("SELECT * FROM estudante WHERE id = :id LIMIT 1")
-    suspend fun getEstudanteSync(id: Long): EstudanteEntity?
+    @Query("SELECT * FROM estudante WHERE id = :id AND ownerUid = :ownerUid LIMIT 1")
+    suspend fun getEstudanteSync(id: Long, ownerUid: String): EstudanteEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(estudante: EstudanteEntity)
 
-    @Query("UPDATE estudante SET pontos = pontos + :pontosToAdd WHERE id = :id")
-    suspend fun addPontos(id: Long, pontosToAdd: Int)
+    @Query("UPDATE estudante SET pontos = pontos + :pontosToAdd, updatedAt = :updatedAt, revision = revision + 1 WHERE id = :id AND ownerUid = :ownerUid")
+    suspend fun addPontos(id: Long, ownerUid: String, pontosToAdd: Int, updatedAt: Long)
 }
