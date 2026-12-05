@@ -63,6 +63,11 @@ class AvancaJovemRepository(private val database: AppDatabase) {
             list.map { it.toDomain() }
         }
 
+        fun getRecompensasDisponiveisFlow(pontosEstudante: Int): Flow<List<Recompensa>> =
+    recompensaDao.getRecompensasDisponiveisParaEstudante(pontosEstudante).map { list ->
+        list.map { it.toDomain() }
+    }
+    
     val historicoFlow: Flow<List<HistoricoItem>> =
         activeOwnerUid.flatMapLatest { ownerUid ->
             conclusaoDao.getHistoricoFlow(ownerUid)
