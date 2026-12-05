@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
@@ -83,6 +84,7 @@ import br.edu.ifpe.avancajovem.ui.theme.RedError
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    onNavigateToProfile: () -> Unit,
     onNavigateToCriarMeta: () -> Unit,
     onNavigateToDetalheMeta: (Long) -> Unit,
     onNavigateToLixeira: () -> Unit,
@@ -262,6 +264,13 @@ fun HomeScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
+                                    IconButton(onClick = onNavigateToProfile) {
+                                        Icon(
+                                            imageVector = Icons.Default.AccountCircle,
+                                            contentDescription = "Minha conta",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                     // Arquivadas button
                                     IconButton(onClick = onNavigateToArquivadas) {
                                         BadgedBox(
