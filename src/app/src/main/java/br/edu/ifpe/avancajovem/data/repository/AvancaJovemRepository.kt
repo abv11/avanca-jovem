@@ -13,10 +13,15 @@ import br.edu.ifpe.avancajovem.model.Estudante
 import br.edu.ifpe.avancajovem.model.HistoricoItem
 import br.edu.ifpe.avancajovem.model.Meta
 import br.edu.ifpe.avancajovem.model.Recompensa
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
 data class LegacyImportSummary(
@@ -34,6 +39,9 @@ class AvancaJovemRepository(private val database: AppDatabase) {
     private val conclusaoDao = database.conclusaoDao()
     private val legacyMigrationDao = database.legacyMigrationDao()
 
+    private val firestore = FirebaseFirestore.getInstance()
+    private val repositoryScope = CoroutineScope(Dispatchers.IO)
+
     private val activeOwnerUid = MutableStateFlow(LEGACY_OWNER_UID)
 
     fun getActiveOwnerUid(): String = activeOwnerUid.value
@@ -41,6 +49,10 @@ class AvancaJovemRepository(private val database: AppDatabase) {
     fun setActiveOwnerUid(ownerUid: String) {
         val normalizedUid = ownerUid.trim()
         activeOwnerUid.value = normalizedUid.ifEmpty { LEGACY_OWNER_UID }
+        // Ao trocar de usuário, dispara sincronização remota opcional
+        if (activeOwnerUid.value != LEGACY_OWNER_UID) {
+            sincronizarComFirestore(activeOwnerUid.value)
+        }
     }
 
     val estudanteFlow: Flow<Estudante> = activeOwnerUid.flatMapLatest { ownerUid ->
@@ -63,15 +75,21 @@ class AvancaJovemRepository(private val database: AppDatabase) {
             list.map { it.toDomain() }
         }
 
-        fun getRecompensasDisponiveisFlow(pontosEstudante: Int): Flow<List<Recompensa>> =
-    recompensaDao.getRecompensasDisponiveisParaEstudante(pontosEstudante).map { list ->
-        list.map { it.toDomain() }
-    }
+    fun getRecompensasDisponiveisFlow(pontosEstudante: Int): Flow<List<Recompensa>> =
+        recompensaDao.getRecompensasDisponiveisParaEstudante(pontosEstudante).map { list ->
+            list.map { it.toDomain() }
+        }
     
     val historicoFlow: Flow<List<HistoricoItem>> =
         activeOwnerUid.flatMapLatest { ownerUid ->
             conclusaoDao.getHistoricoFlow(ownerUid)
         }
+
+    private fun getMetasCollection(ownerUid: String) =
+        firestore.collection("users").document(ownerUid).collection("metas")
+
+    private fun getConclusoesCollection(ownerUid: String) =
+        firestore.collection("users").document(ownerUid).collection("conclusoes")
 
     suspend fun criarMeta(
         titulo: String,
@@ -90,6 +108,7 @@ class AvancaJovemRepository(private val database: AppDatabase) {
 
             val now = System.currentTimeMillis()
             val ownerUid = activeOwnerUid.value
+            val remoteId = "meta-${UUID.randomUUID()}"
             val metaEntity = MetaEntity(
                 titulo = titleTrimmed,
                 descricao = descricao.trim(),
@@ -97,12 +116,23 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                 concluida = false,
                 recompensa = recompensa.trim(),
                 ownerUid = ownerUid,
-                remoteId = "meta-${UUID.randomUUID()}",
+                remoteId = remoteId,
                 updatedAt = now,
                 revision = 1,
                 deleted = false
             )
-            Result.success(metaDao.insertMeta(metaEntity))
+            val insertedId = metaDao.insertMeta(metaEntity)
+            
+            // Sincroniza com o Firestore em background
+            if (ownerUid != LEGACY_OWNER_UID) {
+                repositoryScope.launch {
+                    try {
+                        getMetasCollection(ownerUid).document(remoteId).set(metaEntity).await()
+                    } catch (_: Exception) {}
+                }
+            }
+
+            Result.success(insertedId)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -112,11 +142,9 @@ class AvancaJovemRepository(private val database: AppDatabase) {
         return try {
             val ownerUid = activeOwnerUid.value
             val now = System.currentTimeMillis()
-            database.withTransaction {
+            val result = database.withTransaction {
                 val metaEntity = metaDao.getMetaById(metaId, ownerUid)
-                    ?: return@withTransaction Result.failure(
-                        NoSuchElementException("Meta não encontrada.")
-                    )
+                    ?: return@withTransaction Result.failure(NoSuchElementException("Meta não encontrada."))
 
                 val novoEstado = !metaEntity.concluida
                 val metaAtualizada = metaEntity.copy(
@@ -140,15 +168,15 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                 }
 
                 if (novoEstado) {
-                    val conclusaoExistente =
-                        conclusaoDao.getConclusaoByMetaId(metaId, ownerUid)
+                    val conclusaoExistente = conclusaoDao.getConclusaoByMetaId(metaId, ownerUid)
                     if (conclusaoExistente == null || conclusaoExistente.deleted) {
+                        val conclusaoRemoteId = "conclusao-${UUID.randomUUID()}"
                         val conclusao = ConclusaoEntity(
                             metaId = metaId,
                             dataConclusao = now,
                             pontosRecebidos = metaEntity.pontos,
                             ownerUid = ownerUid,
-                            remoteId = "conclusao-${UUID.randomUUID()}",
+                            remoteId = conclusaoRemoteId,
                             updatedAt = now,
                             revision = 1,
                             deleted = false
@@ -157,115 +185,63 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                         estudanteDao.addPontos(1L, ownerUid, metaEntity.pontos, now)
                     }
                 } else {
-                    val conclusaoExistente =
-                        conclusaoDao.getConclusaoByMetaId(metaId, ownerUid)
-                    val pontosRemover =
-                        conclusaoExistente?.pontosRecebidos ?: metaEntity.pontos
+                    val conclusaoExistente = conclusaoDao.getConclusaoByMetaId(metaId, ownerUid)
+                    val pontosRemover = conclusaoExistente?.pontosRecebidos ?: metaEntity.pontos
                     if (conclusaoExistente != null) {
                         conclusaoDao.deleteConclusaoByMetaId(metaId, ownerUid, now)
                     }
-                    val estudanteAtual =
-                        estudanteDao.getEstudanteSync(1L, ownerUid)
-                    val novoSaldo =
-                        maxOf(0, (estudanteAtual?.pontos ?: 0) - pontosRemover)
+                    val estudanteAtual = estudanteDao.getEstudanteSync(1L, ownerUid)
+                    val novoSaldo = maxOf(0, (estudanteAtual?.pontos ?: 0) - pontosRemover)
                     estudanteDao.insertOrUpdate(
-                        (estudanteAtual
-                            ?: EstudanteEntity(
-                                id = 1L,
-                                nome = "Estudante",
-                                pontos = 0,
-                                ownerUid = ownerUid
-                            )
-                            ).copy(
+                        (estudanteAtual ?: EstudanteEntity(id = 1L, nome = "Estudante", pontos = 0, ownerUid = ownerUid)).copy(
                             pontos = novoSaldo,
                             updatedAt = now,
                             revision = (estudanteAtual?.revision ?: 0) + 1
                         )
                     )
                 }
-
                 Result.success(novoEstado)
             }
+
+            // Sincroniza com Firestore
+            if (ownerUid != LEGACY_OWNER_UID && result.isSuccess) {
+                repositoryScope.launch {
+                    try {
+                        val meta = metaDao.getMetaById(metaId, ownerUid)
+                        if (meta != null) {
+                            getMetasCollection(ownerUid).document(meta.remoteId).set(meta).await()
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+
+            result
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     suspend fun concluirMeta(metaId: Long): Result<Boolean> {
-        return try {
-            val ownerUid = activeOwnerUid.value
-            val now = System.currentTimeMillis()
-            database.withTransaction {
-                val metaEntity = metaDao.getMetaById(metaId, ownerUid)
-                    ?: return@withTransaction Result.failure(
-                        NoSuchElementException("Meta não encontrada.")
-                    )
-                if (metaEntity.concluida) {
-                    return@withTransaction Result.success(false)
-                }
-
-                val conclusaoExistente =
-                    conclusaoDao.getConclusaoByMetaId(metaId, ownerUid)
-                if (conclusaoExistente == null || conclusaoExistente.deleted) {
-                    metaDao.updateMeta(
-                        metaEntity.copy(
-                            concluida = true,
-                            updatedAt = now,
-                            revision = metaEntity.revision + 1
-                        )
-                    )
-                    conclusaoDao.insertConclusao(
-                        ConclusaoEntity(
-                            metaId = metaId,
-                            dataConclusao = now,
-                            pontosRecebidos = metaEntity.pontos,
-                            ownerUid = ownerUid,
-                            remoteId = "conclusao-${UUID.randomUUID()}",
-                            updatedAt = now,
-                            revision = 1,
-                            deleted = false
-                        )
-                    )
-                    val estudante =
-                        estudanteDao.getEstudanteSync(1L, ownerUid)
-                            ?: EstudanteEntity(
-                                id = 1L,
-                                nome = "Estudante",
-                                pontos = 0,
-                                ownerUid = ownerUid
-                            )
-                    estudanteDao.insertOrUpdate(estudante)
-                    estudanteDao.addPontos(1L, ownerUid, metaEntity.pontos, now)
-                    Result.success(true)
-                } else {
-                    Result.success(false)
-                }
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+        return alternarConclusaoMeta(metaId)
     }
 
     suspend fun deleteMeta(metaId: Long): Result<Boolean> {
         return try {
             val ownerUid = activeOwnerUid.value
             val now = System.currentTimeMillis()
-            database.withTransaction {
+            var remoteIdToSync = ""
+            val result = database.withTransaction {
                 val meta = metaDao.getMetaById(metaId, ownerUid)
-                    ?: return@withTransaction Result.failure(
-                        NoSuchElementException("Meta não encontrada.")
-                    )
+                    ?: return@withTransaction Result.failure(NoSuchElementException("Meta não encontrada."))
 
+                remoteIdToSync = meta.remoteId
                 if (meta.concluida) {
-                    val conclusao =
-                        conclusaoDao.getConclusaoByMetaId(metaId, ownerUid)
-                    val pontosRemover =
-                        conclusao?.pontosRecebidos ?: meta.pontos
+                    val conclusao = conclusaoDao.getConclusaoByMetaId(metaId, ownerUid)
+                    val pontosRemover = conclusao?.pontosRecebidos ?: meta.pontos
                     if (conclusao != null) {
                         conclusaoDao.deleteConclusaoByMetaId(metaId, ownerUid, now)
                     }
-                    val estudante =
-                        estudanteDao.getEstudanteSync(1L, ownerUid)
+                    val estudante = estudanteDao.getEstudanteSync(1L, ownerUid)
                     if (estudante != null) {
                         estudanteDao.insertOrUpdate(
                             estudante.copy(
@@ -277,15 +253,27 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                     }
                 }
 
-                metaDao.updateMeta(
-                    meta.copy(
-                        deleted = true,
-                        updatedAt = now,
-                        revision = meta.revision + 1
-                    )
+                val metaDeletada = meta.copy(
+                    deleted = true,
+                    updatedAt = now,
+                    revision = meta.revision + 1
                 )
+                metaDao.updateMeta(metaDeletada)
                 Result.success(true)
             }
+
+            if (ownerUid != LEGACY_OWNER_UID && remoteIdToSync.isNotEmpty()) {
+                repositoryScope.launch {
+                    try {
+                        val meta = metaDao.getMetaById(metaId, ownerUid)
+                        if (meta != null) {
+                            getMetasCollection(ownerUid).document(remoteIdToSync).set(meta).await()
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+
+            result
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -307,8 +295,7 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                 descricao = descricao.trim(),
                 pontosNecessarios = pontos
             )
-            val resultId = recompensaDao.insertRecompensa(entity)
-            Result.success(resultId)
+            Result.success(recompensaDao.insertRecompensa(entity))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -337,19 +324,46 @@ class AvancaJovemRepository(private val database: AppDatabase) {
             val metaExistente = metaDao.getMetaById(id, ownerUid)
                 ?: return Result.failure(NoSuchElementException("Meta não encontrada."))
             val now = System.currentTimeMillis()
-            metaDao.updateMeta(
-                metaExistente.copy(
-                    titulo = titleTrimmed,
-                    descricao = descricao.trim(),
-                    pontos = pontos,
-                    recompensa = recompensa.trim(),
-                    updatedAt = now,
-                    revision = metaExistente.revision + 1
-                )
+            val metaAtualizada = metaExistente.copy(
+                titulo = titleTrimmed,
+                descricao = descricao.trim(),
+                pontos = pontos,
+                recompensa = recompensa.trim(),
+                updatedAt = now,
+                revision = metaExistente.revision + 1
             )
+            metaDao.updateMeta(metaAtualizada)
+
+            if (ownerUid != LEGACY_OWNER_UID) {
+                repositoryScope.launch {
+                    try {
+                        getMetasCollection(ownerUid).document(metaAtualizada.remoteId).set(metaAtualizada).await()
+                    } catch (_: Exception) {}
+                }
+            }
+
             Result.success(true)
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    private fun sincronizarComFirestore(ownerUid: String) {
+        repositoryScope.launch {
+            try {
+                val snapshot = getMetasCollection(ownerUid).get().await()
+                for (doc in snapshot.documents) {
+                    val remoteMeta = doc.toObject(MetaEntity::class.java)
+                    if (remoteMeta != null) {
+                        val localMeta = metaDao.getMetaByRemoteId(remoteMeta.remoteId, ownerUid)
+                        if (localMeta == null) {
+                            metaDao.insertMeta(remoteMeta.copy(id = 0L, ownerUid = ownerUid))
+                        } else if (remoteMeta.updatedAt > localMeta.updatedAt) {
+                            metaDao.updateMeta(remoteMeta.copy(id = localMeta.id, ownerUid = ownerUid))
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
         }
     }
 
@@ -361,9 +375,7 @@ class AvancaJovemRepository(private val database: AppDatabase) {
 
         val existing = legacyMigrationDao.getByUid(normalizedUid)
         if (existing?.status == "IMPORTED" || existing?.status == "DECLINED") {
-            return Result.failure(
-                IllegalStateException("A decisão de migração já foi registrada.")
-            )
+            return Result.failure(IllegalStateException("A decisão de migração já foi registrada."))
         }
 
         return try {
@@ -371,9 +383,8 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                 val legacyMetas = metaDao.getMetasByOwner(LEGACY_OWNER_UID)
                     .filter { !it.deleted && !isUnchangedSeedMeta(it) }
 
-                val legacyConclusoes =
-                    conclusaoDao.getConclusoesByOwner(LEGACY_OWNER_UID)
-                        .filter { !it.deleted }
+                val legacyConclusoes = conclusaoDao.getConclusoesByOwner(LEGACY_OWNER_UID)
+                    .filter { !it.deleted }
 
                 val metaIdMap = mutableMapOf<Long, Long>()
                 legacyMetas.forEach { legacyMeta ->
@@ -411,8 +422,7 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                     }
                 }
 
-                val legacyStudent =
-                    estudanteDao.getEstudanteSync(1L, LEGACY_OWNER_UID)
+                val legacyStudent = estudanteDao.getEstudanteSync(1L, LEGACY_OWNER_UID)
                 val points = legacyStudent?.pontos ?: 0
                 if (legacyStudent != null) {
                     val now = System.currentTimeMillis()
@@ -455,9 +465,7 @@ class AvancaJovemRepository(private val database: AppDatabase) {
         return try {
             val existing = legacyMigrationDao.getByUid(normalizedUid)
             if (existing?.status == "IMPORTED" || existing?.status == "DECLINED") {
-                return Result.failure(
-                    IllegalStateException("A decisão de migração já foi registrada.")
-                )
+                return Result.failure(IllegalStateException("A decisão de migração já foi registrada."))
             }
             legacyMigrationDao.insert(
                 LegacyMigrationEntity(
