@@ -42,3 +42,4 @@ sealed interface UiState {
         val lastDeletedMetaTitulo: String? = null
     ) : UiState
 }
+
