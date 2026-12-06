@@ -2,10 +2,8 @@ package br.edu.ifpe.avancajovem.ui.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.History
@@ -13,8 +11,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -22,11 +18,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -39,14 +32,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import br.edu.ifpe.avancajovem.data.auth.AuthRepository
-import br.edu.ifpe.avancajovem.data.auth.AuthStatus
 import br.edu.ifpe.avancajovem.data.repository.AvancaJovemRepository
 import br.edu.ifpe.avancajovem.ui.features.arquivadas.ArquivadasScreen
 import br.edu.ifpe.avancajovem.ui.features.arquivadas.ArquivadasViewModel
-import br.edu.ifpe.avancajovem.ui.features.auth.AuthViewModel
-import br.edu.ifpe.avancajovem.ui.features.auth.LoginScreen
-import br.edu.ifpe.avancajovem.ui.features.auth.ProfileScreen
 import br.edu.ifpe.avancajovem.ui.features.historico.HistoricoScreen
 import br.edu.ifpe.avancajovem.ui.features.historico.HistoricoViewModel
 import br.edu.ifpe.avancajovem.ui.features.home.HomeScreen
@@ -92,226 +80,163 @@ val bottomNavItems = listOf(
 @Composable
 fun AppNavHost(
     repository: AvancaJovemRepository,
-    authRepository: AuthRepository,
-    modifier: Modifier = Modifier
-) {
-    val authViewModel: AuthViewModel = viewModel(
-        factory = AuthViewModel.Factory(authRepository)
-    )
-    val authStatus by authViewModel.status.collectAsState()
-
-    when (val status = authStatus) {
-        AuthStatus.Loading -> {
-            Box(
-                modifier = modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(32.dp),
-                    color = BluePrimary
-                )
-            }
-        }
-        AuthStatus.Unauthenticated -> {
-            LoginScreen(viewModel = authViewModel)
-        }
-        is AuthStatus.Authenticated -> {
-            AuthenticatedAppNavHost(
-                repository = repository,
-                authViewModel = authViewModel,
-                status = status,
-                modifier = modifier
-            )
-        }
-    }
-}
-
-@Composable
-private fun AuthenticatedAppNavHost(
-    repository: AvancaJovemRepository,
-    authViewModel: AuthViewModel,
-    status: AuthStatus.Authenticated,
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+
+    // Show BottomBar only on top-level destinations
     val showBottomBar = currentRoute in listOf(
         NavTarget.Home.route,
         NavTarget.Historico.route,
         NavTarget.Recompensas.route
     )
 
-    Box(modifier = modifier.fillMaxSize()) {
-        if (status.needsLegacyMigration) {
-            AlertDialog(
-                onDismissRequest = { },
-                title = { Text("Importar progresso anterior?") },
-                text = {
-                    Text("Deseja manter metas e pontos cadastrados antes do login nesta conta?")
-                },
-                confirmButton = {
-                    TextButton(onClick = { authViewModel.importLegacyData() }) {
-                        Text("Importar")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { authViewModel.declineLegacyImport() }) {
-                        Text("Não importar")
-                    }
-                }
-            )
-        }
-
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            bottomBar = {
-                if (showBottomBar) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 8.dp
-                    ) {
-                        bottomNavItems.forEach { item ->
-                            val isSelected = currentRoute == item.route
-                            NavigationBarItem(
-                                selected = isSelected,
-                                onClick = {
-                                    if (currentRoute != item.route) {
-                                        navController.navigate(item.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 8.dp
+                ) {
+                    bottomNavItems.forEach { item ->
+                        val isSelected = currentRoute == item.route
+                        NavigationBarItem(
+                            selected = isSelected,
+                            onClick = {
+                                if (currentRoute != item.route) {
+                                    navController.navigate(item.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
                                         }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                                        contentDescription = item.title
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = item.title,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                        )
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = BluePrimary,
-                                    selectedTextColor = BluePrimary,
-                                    indicatorColor = BluePrimary.copy(alpha = 0.12f)
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                                    contentDescription = item.title
                                 )
+                            },
+                            label = {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = BluePrimary,
+                                selectedTextColor = BluePrimary,
+                                indicatorColor = BluePrimary.copy(alpha = 0.12f)
                             )
-                        }
+                        )
                     }
                 }
             }
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = NavTarget.Home.route,
-                modifier = Modifier.padding(innerPadding),
-                enterTransition = { EnterTransition.None },
-                exitTransition = { ExitTransition.None }
-            ) {
-                composable(NavTarget.Home.route) {
-                    val viewModel: HomeViewModel = viewModel(
-                        factory = HomeViewModel.Factory(repository)
-                    )
-                    HomeScreen(
-                        viewModel = viewModel,
-                        onNavigateToProfile = {
-                            navController.navigate(NavTarget.Profile.route)
-                        },
-                        onNavigateToCriarMeta = {
-                            navController.navigate(NavTarget.CriarMeta.route)
-                        },
-                        onNavigateToDetalheMeta = { metaId ->
-                            navController.navigate(NavTarget.DetalheMeta.createRoute(metaId))
-                        },
-                        onNavigateToLixeira = {
-                            navController.navigate(NavTarget.Lixeira.route)
-                        },
-                        onNavigateToArquivadas = {
-                            navController.navigate(NavTarget.Arquivadas.route)
-                        }
-                    )
-                }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = NavTarget.Home.route,
+            modifier = Modifier.padding(innerPadding),
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None }
+        ) {
+            // Home Screen
+            composable(NavTarget.Home.route) {
+                val viewModel: HomeViewModel = viewModel(
+                    factory = HomeViewModel.Factory(repository)
+                )
+                HomeScreen(
+                    viewModel = viewModel,
+                    onNavigateToCriarMeta = {
+                        navController.navigate(NavTarget.CriarMeta.route)
+                    },
+                    onNavigateToDetalheMeta = { metaId ->
+                        navController.navigate(NavTarget.DetalheMeta.createRoute(metaId))
+                    },
+                    onNavigateToLixeira = {
+                        navController.navigate(NavTarget.Lixeira.route)
+                    },
+                    onNavigateToArquivadas = {
+                        navController.navigate(NavTarget.Arquivadas.route)
+                    }
+                )
+            }
 
-                composable(NavTarget.CriarMeta.route) {
-                    val viewModel: CriarMetaViewModel = viewModel(
-                        factory = CriarMetaViewModel.Factory(repository)
-                    )
-                    CriarMetaScreen(
-                        viewModel = viewModel,
-                        onNavigateBack = { navController.popBackStack() }
-                    )
-                }
+            // Criar Meta Screen
+            composable(NavTarget.CriarMeta.route) {
+                val viewModel: CriarMetaViewModel = viewModel(
+                    factory = CriarMetaViewModel.Factory(repository)
+                )
+                CriarMetaScreen(
+                    viewModel = viewModel,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
 
-                composable(
-                    route = NavTarget.DetalheMeta.route,
-                    arguments = listOf(
-                        navArgument("metaId") { type = NavType.LongType }
-                    )
-                ) { backStackEntry ->
-                    val metaId = backStackEntry.arguments?.getLong("metaId") ?: 0L
-                    val viewModel: DetalheMetaViewModel = viewModel(
-                        factory = DetalheMetaViewModel.Factory(metaId, repository)
-                    )
-                    DetalheMetaScreen(
-                        viewModel = viewModel,
-                        onNavigateBack = { navController.popBackStack() }
-                    )
-                }
+            // Detalhe Meta Screen
+            composable(
+                route = NavTarget.DetalheMeta.route,
+                arguments = listOf(
+                    navArgument("metaId") { type = NavType.LongType }
+                )
+            ) { backStackEntry ->
+                val metaId = backStackEntry.arguments?.getLong("metaId") ?: 0L
+                val viewModel: DetalheMetaViewModel = viewModel(
+                    factory = DetalheMetaViewModel.Factory(metaId, repository)
+                )
+                DetalheMetaScreen(
+                    viewModel = viewModel,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
 
-                composable(NavTarget.Historico.route) {
-                    val viewModel: HistoricoViewModel = viewModel(
-                        factory = HistoricoViewModel.Factory(repository)
-                    )
-                    HistoricoScreen(viewModel = viewModel)
-                }
+            // Historico Screen
+            composable(NavTarget.Historico.route) {
+                val viewModel: HistoricoViewModel = viewModel(
+                    factory = HistoricoViewModel.Factory(repository)
+                )
+                HistoricoScreen(viewModel = viewModel)
+            }
 
-                composable(NavTarget.Recompensas.route) {
-                    val viewModel: RecompensasViewModel = viewModel(
-                        factory = RecompensasViewModel.Factory(repository)
-                    )
-                    RecompensasScreen(viewModel = viewModel)
-                }
+            // Recompensas Screen
+            composable(NavTarget.Recompensas.route) {
+                val viewModel: RecompensasViewModel = viewModel(
+                    factory = RecompensasViewModel.Factory(repository)
+                )
+                RecompensasScreen(viewModel = viewModel)
+            }
 
-                composable(NavTarget.Profile.route) {
-                    ProfileScreen(
-                        profile = status.user,
-                        viewModel = authViewModel,
-                        onNavigateBack = { navController.popBackStack() }
-                    )
-                }
+            // Lixeira Screen
+            composable(NavTarget.Lixeira.route) {
+                val viewModel: LixeiraViewModel = viewModel(
+                    factory = LixeiraViewModel.Factory(repository)
+                )
+                LixeiraScreen(
+                    viewModel = viewModel,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
 
-                composable(NavTarget.Lixeira.route) {
-                    val viewModel: LixeiraViewModel = viewModel(
-                        factory = LixeiraViewModel.Factory(repository)
-                    )
-                    LixeiraScreen(
-                        viewModel = viewModel,
-                        onNavigateBack = { navController.popBackStack() }
-                    )
-                }
-
-                composable(NavTarget.Arquivadas.route) {
-                    val viewModel: ArquivadasViewModel = viewModel(
-                        factory = ArquivadasViewModel.Factory(repository)
-                    )
-                    ArquivadasScreen(
-                        viewModel = viewModel,
-                        onNavigateBack = { navController.popBackStack() },
-                        onNavigateToDetalheMeta = { metaId ->
-                            navController.navigate(NavTarget.DetalheMeta.createRoute(metaId))
-                        }
-                    )
-                }
+            // Arquivadas Screen
+            composable(NavTarget.Arquivadas.route) {
+                val viewModel: ArquivadasViewModel = viewModel(
+                    factory = ArquivadasViewModel.Factory(repository)
+                )
+                ArquivadasScreen(
+                    viewModel = viewModel,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToDetalheMeta = { metaId ->
+                        navController.navigate(NavTarget.DetalheMeta.createRoute(metaId))
+                    }
+                )
             }
         }
     }
