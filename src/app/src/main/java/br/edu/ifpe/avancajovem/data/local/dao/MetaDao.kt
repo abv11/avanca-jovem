@@ -37,4 +37,7 @@ interface MetaDao {
 
     @Query("SELECT COUNT(*) FROM meta WHERE ownerUid = :ownerUid")
     suspend fun countMetasByOwner(ownerUid: String): Int
+
+    @Query("SELECT * FROM meta WHERE remoteId = :remoteId AND ownerUid = :ownerUid LIMIT 1")
+    suspend fun getMetaByRemoteId(remoteId: String, ownerUid: String): MetaEntity?
 }
