@@ -1,5 +1,6 @@
 package br.edu.ifpe.avancajovem.ui.navigation
 
+import android.widget.Toast
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,9 +20,15 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -32,9 +39,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import br.edu.ifpe.avancajovem.data.local.LEGACY_OWNER_UID
+import br.edu.ifpe.avancajovem.data.repository.AuthRepository
 import br.edu.ifpe.avancajovem.data.repository.AvancaJovemRepository
 import br.edu.ifpe.avancajovem.ui.features.arquivadas.ArquivadasScreen
 import br.edu.ifpe.avancajovem.ui.features.arquivadas.ArquivadasViewModel
+import br.edu.ifpe.avancajovem.ui.features.auth.LoginScreen
+import br.edu.ifpe.avancajovem.ui.features.auth.LoginViewModel
 import br.edu.ifpe.avancajovem.ui.features.historico.HistoricoScreen
 import br.edu.ifpe.avancajovem.ui.features.historico.HistoricoViewModel
 import br.edu.ifpe.avancajovem.ui.features.home.HomeScreen
@@ -48,6 +59,7 @@ import br.edu.ifpe.avancajovem.ui.features.meta.DetalheMetaViewModel
 import br.edu.ifpe.avancajovem.ui.features.recompensas.RecompensasScreen
 import br.edu.ifpe.avancajovem.ui.features.recompensas.RecompensasViewModel
 import br.edu.ifpe.avancajovem.ui.theme.BluePrimary
+import kotlinx.coroutines.launch
 
 data class BottomNavItem(
     val route: String,
@@ -80,11 +92,35 @@ val bottomNavItems = listOf(
 @Composable
 fun AppNavHost(
     repository: AvancaJovemRepository,
+    authRepository: AuthRepository = AuthRepository(),
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    val currentUserUid = authRepository.currentUserUid
+    val startRoute = if (!currentUserUid.isNullOrEmpty()) {
+        repository.setActiveOwnerUid(currentUserUid)
+        NavTarget.Home.route
+    } else {
+        repository.setActiveOwnerUid(LEGACY_OWNER_UID)
+        NavTarget.Login.route
+    }
+
+    var canImportLegacy by remember { mutableStateOf(false) }
+
+    // Check if legacy migration is available for logged-in user
+    LaunchedEffect(currentUserUid) {
+        if (!currentUserUid.isNullOrEmpty()) {
+            val status = repository.getLegacyMigrationStatus(currentUserUid)
+            canImportLegacy = status == null
+        } else {
+            canImportLegacy = false
+        }
+    }
 
     // Show BottomBar only on top-level destinations
     val showBottomBar = currentRoute in listOf(
@@ -143,18 +179,65 @@ fun AppNavHost(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = NavTarget.Home.route,
+            startDestination = startRoute,
             modifier = Modifier.padding(innerPadding),
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None }
         ) {
+            // Login Screen
+            composable(NavTarget.Login.route) {
+                val viewModel: LoginViewModel = viewModel(
+                    factory = LoginViewModel.Factory(authRepository, repository)
+                )
+                LoginScreen(
+                    viewModel = viewModel,
+                    onLoginSuccess = {
+                        navController.navigate(NavTarget.Home.route) {
+                            popUpTo(NavTarget.Login.route) { inclusive = true }
+                        }
+                    }
+                )
+            }
+
             // Home Screen
             composable(NavTarget.Home.route) {
                 val viewModel: HomeViewModel = viewModel(
                     factory = HomeViewModel.Factory(repository)
                 )
+                val userName = authRepository.getUserName()
+                val userEmail = authRepository.getUserEmail()
+
                 HomeScreen(
                     viewModel = viewModel,
+                    userName = userName,
+                    userEmail = userEmail,
+                    canImportLegacy = canImportLegacy,
+                    onImportLegacy = {
+                        val uid = authRepository.currentUserUid
+                        if (!uid.isNullOrEmpty()) {
+                            coroutineScope.launch {
+                                repository.importarDadosLegados(uid)
+                                    .onSuccess { summary ->
+                                        canImportLegacy = false
+                                        Toast.makeText(
+                                            context,
+                                            "Importadas ${summary.metasImportadas} metas e +${summary.pontosImportados} pontos!",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                    .onFailure {
+                                        Toast.makeText(context, "Não foi possível importar os dados.", Toast.LENGTH_SHORT).show()
+                                    }
+                            }
+                        }
+                    },
+                    onLogout = {
+                        authRepository.logout()
+                        repository.setActiveOwnerUid(LEGACY_OWNER_UID)
+                        navController.navigate(NavTarget.Login.route) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    },
                     onNavigateToCriarMeta = {
                         navController.navigate(NavTarget.CriarMeta.route)
                     },

@@ -11,11 +11,13 @@ import br.edu.ifpe.avancajovem.data.local.dao.EstudanteDao
 import br.edu.ifpe.avancajovem.data.local.dao.LegacyMigrationDao
 import br.edu.ifpe.avancajovem.data.local.dao.MetaDao
 import br.edu.ifpe.avancajovem.data.local.dao.RecompensaDao
+import br.edu.ifpe.avancajovem.data.local.dao.SubtarefaDao
 import br.edu.ifpe.avancajovem.data.local.entity.ConclusaoEntity
 import br.edu.ifpe.avancajovem.data.local.entity.EstudanteEntity
 import br.edu.ifpe.avancajovem.data.local.entity.LegacyMigrationEntity
 import br.edu.ifpe.avancajovem.data.local.entity.MetaEntity
 import br.edu.ifpe.avancajovem.data.local.entity.RecompensaEntity
+import br.edu.ifpe.avancajovem.data.local.entity.SubtarefaEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,15 +79,43 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `favorita` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `prioridade` TEXT NOT NULL DEFAULT 'MEDIA'")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `categoria` TEXT NOT NULL DEFAULT 'Geral'")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `prazo` INTEGER DEFAULT NULL")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `dataCriacao` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `dataConclusao` INTEGER DEFAULT NULL")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `arquivada` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `excluida` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `meta` ADD COLUMN `dataExclusao` INTEGER DEFAULT NULL")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `subtarefa` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `metaId` INTEGER NOT NULL,
+                `titulo` TEXT NOT NULL,
+                `concluida` INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY(`metaId`) REFERENCES `meta`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_subtarefa_metaId` ON `subtarefa` (`metaId`)")
+    }
+}
+
 @Database(
     entities = [
         EstudanteEntity::class,
         MetaEntity::class,
         RecompensaEntity::class,
         ConclusaoEntity::class,
-        LegacyMigrationEntity::class
+        LegacyMigrationEntity::class,
+        SubtarefaEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -94,6 +124,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun recompensaDao(): RecompensaDao
     abstract fun conclusaoDao(): ConclusaoDao
     abstract fun legacyMigrationDao(): LegacyMigrationDao
+    abstract fun subtarefaDao(): SubtarefaDao
 
     companion object {
         @Volatile
@@ -106,7 +137,8 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "avancajovem_database"
                 )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .fallbackToDestructiveMigration()
                 .addCallback(DatabaseCallback())
                 .build()
                 INSTANCE = instance

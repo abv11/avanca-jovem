@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for authentication & authorization
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.resource.data.ownerUid == request.auth.uid;
+    }
+
+    function isExistingDocOwner() {
+      return isAuthenticated() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Root user document & subcollections (users/{userId})
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      match /metas/{metaId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /conclusoes/{conclusaoId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Top-level estudantes collection partitioned by userId
+    match /estudantes/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // Top-level metas collection partitioned by ownerUid field
+    match /metas/{metaId} {
+      allow read: if isExistingDocOwner();
+      allow create: if isDocOwner()
+        && request.resource.data.titulo is string
+        && request.resource.data.titulo.size() > 0
+        && request.resource.data.pontos is int
+        && request.resource.data.pontos > 0;
+      allow update: if isExistingDocOwner() && isDocOwner();
+      allow delete: if isExistingDocOwner();
+    }
+
+    // Top-level conclusoes collection partitioned by ownerUid field
+    match /conclusoes/{conclusaoId} {
+      allow read: if isExistingDocOwner();
+      allow create: if isDocOwner()
+        && request.resource.data.metaId is int
+        && request.resource.data.pontosRecebidos is int;
+      allow update: if isExistingDocOwner() && isDocOwner();
+      allow delete: if isExistingDocOwner();
+    }
+
+    // Global rewards catalog (read-only for authenticated students)
+    match /recompensas/{recompensaId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+  }
+}

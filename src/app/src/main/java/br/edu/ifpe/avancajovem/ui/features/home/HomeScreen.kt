@@ -22,12 +22,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Star
@@ -75,6 +77,7 @@ import br.edu.ifpe.avancajovem.ui.components.ErrorMessage
 import br.edu.ifpe.avancajovem.ui.components.MetaCard
 import br.edu.ifpe.avancajovem.ui.components.PointsCard
 import br.edu.ifpe.avancajovem.ui.components.ProgressCard
+import br.edu.ifpe.avancajovem.ui.features.profile.ProfileDialog
 import br.edu.ifpe.avancajovem.ui.theme.AmberAccent
 import br.edu.ifpe.avancajovem.ui.theme.BluePrimary
 import br.edu.ifpe.avancajovem.ui.theme.GreenSuccess
@@ -83,6 +86,11 @@ import br.edu.ifpe.avancajovem.ui.theme.RedError
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
+    userName: String = "Estudante",
+    userEmail: String = "",
+    canImportLegacy: Boolean = false,
+    onImportLegacy: () -> Unit = {},
+    onLogout: () -> Unit = {},
     onNavigateToCriarMeta: () -> Unit,
     onNavigateToDetalheMeta: (Long) -> Unit,
     onNavigateToLixeira: () -> Unit,
@@ -94,6 +102,7 @@ fun HomeScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showSortMenu by remember { mutableStateOf(false) }
+    var showProfileDialog by remember { mutableStateOf(false) }
 
     // Handle Snackbar for Undo delete
     LaunchedEffect(uiState) {
@@ -245,7 +254,7 @@ fun HomeScreen(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = "Olá, estudante!",
+                                        text = "Olá, $userName!",
                                         style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -262,6 +271,16 @@ fun HomeScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
+                                    // Profile button
+                                    IconButton(onClick = { showProfileDialog = true }) {
+                                        Icon(
+                                            imageVector = Icons.Default.AccountCircle,
+                                            contentDescription = "Meu Perfil",
+                                            tint = BluePrimary,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+
                                     // Arquivadas button
                                     IconButton(onClick = onNavigateToArquivadas) {
                                         BadgedBox(
@@ -728,5 +747,21 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showProfileDialog) {
+        val currentPoints = (uiState as? UiState.Sucesso)?.estudante?.pontos ?: 0
+        ProfileDialog(
+            nome = userName,
+            email = userEmail,
+            pontos = currentPoints,
+            canImportLegacy = canImportLegacy,
+            onImportLegacy = onImportLegacy,
+            onDismiss = { showProfileDialog = false },
+            onLogout = {
+                showProfileDialog = false
+                onLogout()
+            }
+        )
     }
 }
