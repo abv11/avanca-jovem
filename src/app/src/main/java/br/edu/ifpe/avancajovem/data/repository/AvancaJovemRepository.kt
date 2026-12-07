@@ -8,10 +8,12 @@ import br.edu.ifpe.avancajovem.data.local.entity.EstudanteEntity
 import br.edu.ifpe.avancajovem.data.local.entity.LegacyMigrationEntity
 import br.edu.ifpe.avancajovem.data.local.entity.MetaEntity
 import br.edu.ifpe.avancajovem.data.local.entity.RecompensaEntity
+import br.edu.ifpe.avancajovem.data.local.entity.SubtarefaEntity
 import br.edu.ifpe.avancajovem.model.Conclusao
 import br.edu.ifpe.avancajovem.model.Estudante
 import br.edu.ifpe.avancajovem.model.HistoricoItem
 import br.edu.ifpe.avancajovem.model.Meta
+import br.edu.ifpe.avancajovem.model.PrioridadeMeta
 import br.edu.ifpe.avancajovem.model.Recompensa
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +27,7 @@ data class LegacyImportSummary(
     val pontosImportados: Int
 )
 
-@kotlinx.coroutines.ExperimentalCoroutinesApi
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AvancaJovemRepository(private val database: AppDatabase) {
 
     private val estudanteDao = database.estudanteDao()
@@ -33,6 +35,7 @@ class AvancaJovemRepository(private val database: AppDatabase) {
     private val recompensaDao = database.recompensaDao()
     private val conclusaoDao = database.conclusaoDao()
     private val legacyMigrationDao = database.legacyMigrationDao()
+    private val subtarefaDao = database.subtarefaDao()
 
     private val activeOwnerUid = MutableStateFlow(LEGACY_OWNER_UID)
 
@@ -51,6 +54,14 @@ class AvancaJovemRepository(private val database: AppDatabase) {
 
     val metasFlow: Flow<List<Meta>> = activeOwnerUid.flatMapLatest { ownerUid ->
         metaDao.getAllMetasFlow(ownerUid)
+    }.map { list -> list.map { it.toDomain() } }
+
+    val metasArquivadasFlow: Flow<List<Meta>> = activeOwnerUid.flatMapLatest { ownerUid ->
+        metaDao.getMetasArquivadasFlow(ownerUid)
+    }.map { list -> list.map { it.toDomain() } }
+
+    val metasLixeiraFlow: Flow<List<Meta>> = activeOwnerUid.flatMapLatest { ownerUid ->
+        metaDao.getMetasLixeiraFlow(ownerUid)
     }.map { list -> list.map { it.toDomain() } }
 
     fun getMetaByIdFlow(id: Long): Flow<Meta?> =
@@ -72,7 +83,11 @@ class AvancaJovemRepository(private val database: AppDatabase) {
         titulo: String,
         descricao: String,
         pontos: Int,
-        recompensa: String = ""
+        recompensa: String = "",
+        prioridade: PrioridadeMeta = PrioridadeMeta.MEDIA,
+        categoria: String = "Geral",
+        prazo: Long? = null,
+        subtarefasTitulos: List<String> = emptyList()
     ): Result<Long> {
         return try {
             val titleTrimmed = titulo.trim()
@@ -91,13 +106,29 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                 pontos = pontos,
                 concluida = false,
                 recompensa = recompensa.trim(),
+                favorita = false,
+                prioridade = prioridade.name,
+                categoria = categoria.ifBlank { "Geral" }.trim(),
+                prazo = prazo,
+                dataCriacao = now,
+                arquivada = false,
+                excluida = false,
                 ownerUid = ownerUid,
                 remoteId = "meta-${UUID.randomUUID()}",
                 updatedAt = now,
                 revision = 1,
                 deleted = false
             )
-            Result.success(metaDao.insertMeta(metaEntity))
+            val metaId = metaDao.insertMeta(metaEntity)
+            if (subtarefasTitulos.isNotEmpty()) {
+                val subtarefas = subtarefasTitulos
+                    .filter { it.isNotBlank() }
+                    .map { SubtarefaEntity(metaId = metaId, titulo = it.trim(), concluida = false) }
+                if (subtarefas.isNotEmpty()) {
+                    subtarefaDao.insertSubtarefas(subtarefas)
+                }
+            }
+            Result.success(metaId)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -116,6 +147,7 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                 val novoEstado = !metaEntity.concluida
                 val metaAtualizada = metaEntity.copy(
                     concluida = novoEstado,
+                    dataConclusao = if (novoEstado) now else null,
                     updatedAt = now,
                     revision = metaEntity.revision + 1
                 )
@@ -205,6 +237,7 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                     metaDao.updateMeta(
                         metaEntity.copy(
                             concluida = true,
+                            dataConclusao = now,
                             updatedAt = now,
                             revision = metaEntity.revision + 1
                         )
@@ -241,7 +274,86 @@ class AvancaJovemRepository(private val database: AppDatabase) {
         }
     }
 
-    suspend fun deleteMeta(metaId: Long): Result<Boolean> {
+    suspend fun toggleFavorita(metaId: Long): Result<Boolean> {
+        return try {
+            val ownerUid = activeOwnerUid.value
+            val now = System.currentTimeMillis()
+            val meta = metaDao.getMetaById(metaId, ownerUid)
+                ?: return Result.failure(NoSuchElementException("Meta não encontrada."))
+            val novoFavorita = !meta.favorita
+            metaDao.updateMeta(
+                meta.copy(
+                    favorita = novoFavorita,
+                    updatedAt = now,
+                    revision = meta.revision + 1
+                )
+            )
+            Result.success(novoFavorita)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun arquivarMeta(metaId: Long, arquivar: Boolean = true): Result<Boolean> {
+        return try {
+            val ownerUid = activeOwnerUid.value
+            val now = System.currentTimeMillis()
+            val meta = metaDao.getMetaById(metaId, ownerUid)
+                ?: return Result.failure(NoSuchElementException("Meta não encontrada."))
+            metaDao.updateMeta(
+                meta.copy(
+                    arquivada = arquivar,
+                    updatedAt = now,
+                    revision = meta.revision + 1
+                )
+            )
+            Result.success(true)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun softDeleteMeta(metaId: Long): Result<Boolean> {
+        return try {
+            val ownerUid = activeOwnerUid.value
+            val now = System.currentTimeMillis()
+            val meta = metaDao.getMetaById(metaId, ownerUid)
+                ?: return Result.failure(NoSuchElementException("Meta não encontrada."))
+            metaDao.updateMeta(
+                meta.copy(
+                    excluida = true,
+                    dataExclusao = now,
+                    updatedAt = now,
+                    revision = meta.revision + 1
+                )
+            )
+            Result.success(true)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun restaurarMeta(metaId: Long): Result<Boolean> {
+        return try {
+            val ownerUid = activeOwnerUid.value
+            val now = System.currentTimeMillis()
+            val meta = metaDao.getMetaById(metaId, ownerUid)
+                ?: return Result.failure(NoSuchElementException("Meta não encontrada."))
+            metaDao.updateMeta(
+                meta.copy(
+                    excluida = false,
+                    dataExclusao = null,
+                    updatedAt = now,
+                    revision = meta.revision + 1
+                )
+            )
+            Result.success(true)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteMetaPermanente(metaId: Long): Result<Boolean> {
         return try {
             val ownerUid = activeOwnerUid.value
             val now = System.currentTimeMillis()
@@ -272,15 +384,94 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                     }
                 }
 
-                metaDao.updateMeta(
-                    meta.copy(
-                        deleted = true,
-                        updatedAt = now,
-                        revision = meta.revision + 1
-                    )
-                )
+                subtarefaDao.deleteSubtarefasByMetaId(metaId)
+                metaDao.deleteMetaPermanente(metaId, ownerUid)
                 Result.success(true)
             }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun emptyTrash(): Result<Boolean> {
+        return try {
+            val ownerUid = activeOwnerUid.value
+            metaDao.emptyTrash(ownerUid)
+            Result.success(true)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteMeta(metaId: Long): Result<Boolean> {
+        return softDeleteMeta(metaId)
+    }
+
+    suspend fun duplicarMeta(metaId: Long): Result<Long> {
+        return try {
+            val ownerUid = activeOwnerUid.value
+            val meta = metaDao.getMetaById(metaId, ownerUid)
+                ?: return Result.failure(NoSuchElementException("Meta não encontrada."))
+            val subtarefas = subtarefaDao.getSubtarefasForMeta(metaId)
+            val now = System.currentTimeMillis()
+            val novaMeta = meta.copy(
+                id = 0L,
+                titulo = "${meta.titulo} (cópia)",
+                concluida = false,
+                dataCriacao = now,
+                dataConclusao = null,
+                arquivada = false,
+                excluida = false,
+                dataExclusao = null,
+                remoteId = "meta-${UUID.randomUUID()}",
+                updatedAt = now,
+                revision = 1
+            )
+            val newId = metaDao.insertMeta(novaMeta)
+            if (subtarefas.isNotEmpty()) {
+                val novasSubtarefas = subtarefas.map {
+                    it.copy(id = 0L, metaId = newId, concluida = false)
+                }
+                subtarefaDao.insertSubtarefas(novasSubtarefas)
+            }
+            Result.success(newId)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adicionarSubtarefa(metaId: Long, titulo: String): Result<Long> {
+        return try {
+            val titleTrimmed = titulo.trim()
+            if (titleTrimmed.isEmpty()) {
+                return Result.failure(IllegalArgumentException("O título da subtarefa não pode ser vazio."))
+            }
+            val id = subtarefaDao.insertSubtarefa(
+                SubtarefaEntity(metaId = metaId, titulo = titleTrimmed, concluida = false)
+            )
+            Result.success(id)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun alternarSubtarefa(subtarefaId: Long, metaId: Long): Result<Boolean> {
+        return try {
+            val subtarefas = subtarefaDao.getSubtarefasForMeta(metaId)
+            val sub = subtarefas.find { it.id == subtarefaId }
+                ?: return Result.failure(NoSuchElementException("Subtarefa não encontrada."))
+            val novoEstado = !sub.concluida
+            subtarefaDao.updateSubtarefa(sub.copy(concluida = novoEstado))
+            Result.success(novoEstado)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteSubtarefa(subtarefaId: Long, metaId: Long): Result<Boolean> {
+        return try {
+            subtarefaDao.deleteSubtarefaById(subtarefaId)
+            Result.success(true)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -318,7 +509,16 @@ class AvancaJovemRepository(private val database: AppDatabase) {
         }
     }
 
-    suspend fun atualizarMeta(id: Long, titulo: String, descricao: String, pontos: Int, recompensa: String = ""): Result<Boolean> {
+    suspend fun atualizarMeta(
+        id: Long,
+        titulo: String,
+        descricao: String,
+        pontos: Int,
+        recompensa: String = "",
+        prioridade: PrioridadeMeta = PrioridadeMeta.MEDIA,
+        categoria: String = "Geral",
+        prazo: Long? = null
+    ): Result<Boolean> {
         return try {
             val titleTrimmed = titulo.trim()
             if (titleTrimmed.isEmpty()) {
@@ -338,6 +538,9 @@ class AvancaJovemRepository(private val database: AppDatabase) {
                     descricao = descricao.trim(),
                     pontos = pontos,
                     recompensa = recompensa.trim(),
+                    prioridade = prioridade.name,
+                    categoria = categoria.ifBlank { "Geral" }.trim(),
+                    prazo = prazo,
                     updatedAt = now,
                     revision = metaExistente.revision + 1
                 )
